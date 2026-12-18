@@ -1,0 +1,47 @@
+{
+  "name": "forgedeck",
+  "private": true,
+  "version": "0.3.8",
+  "description": "Multi-forge Git viewer for DeskThing: GitHub, Codeberg and Forgejo in one place",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev:vite": "vite",
+    "dev": "npx @deskthing/cli dev --vite",
+    "build": "npx @deskthing/cli package",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@deskthing/client": "latest",
+    "@deskthing/server": "latest",
+    "autoprefixer": "^10.4.21",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "optionalDependencies": {
+    "@napi-rs/keyring": "^1.1.6"
+  },
+  "devDependencies": {
+    "@deskthing/cli": "latest",
+    "@deskthing/types": "latest",
+    "@eslint/js": "^9.9.0",
+    "@types/node": "^22.10.7",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@types/ws": "^8.5.13",
+    "@vitejs/plugin-react": "^4.3.1",
+    "esbuild": "^0.19.2",
+    "eslint": "^9.9.0",
+    "eslint-plugin-react-hooks": "^5.1.0-rc.0",
+    "eslint-plugin-react-refresh": "^0.4.9",
+    "tailwindcss": "^3.4.10",
+    "tsm": "^2.3.0",
+    "typescript": "^5.5.3",
+    "typescript-eslint": "^8.0.1",
+    "vite": "^5.4.15",
+    "vitest": "^2.1.9"
+  }
+}

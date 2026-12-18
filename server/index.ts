@@ -1,0 +1,299 @@
+import { DeskThing } from '@deskthing/server'
+import { DESKTHING_EVENTS } from '@deskthing/types'
+import type { AppSettings } from '@deskthing/types'
+import type { AppBootstrap, CurrentProject, ProfileDraft, RepoTarget, RequestMessage } from '../shared/types'
+import { detectCurrentProject } from './context'
+import { isKeyringAvailable } from './secrets'
+import { ForgeService } from './service'
+import { SettingsManager } from './settings'
+import { ProfileStore } from './store'
+
+const store = new ProfileStore()
+const service = new ForgeService(store)
+let settings: SettingsManager
+let currentProject: CurrentProject | null = null
+let cancelTicker: (() => void) | undefined
+
+const pushProfiles = (): void => {
+  DeskThing.send({ type: 'update', request: 'profiles', payload: store.getProfiles() })
+}
+
+const pushContext = (): void => {
+  DeskThing.send({ type: 'update', request: 'context', payload: currentProject })
+}
+
+const detectContext = (): void => {
+  try {
+    currentProject = detectCurrentProject(settings.getProjectRoot())
+    if (currentProject?.host) {
+      const profile = store.findProfileByHost(currentProject.host)
+      if (profile) currentProject.profileId = profile.id
+    }
+  } catch (error) {
+    console.warn('[ForgeDeck] project detection failed:', error)
+    currentProject = null
+  }
+}
+
+const respond = (requestId: string | undefined, data: unknown): void => {
+  if (!requestId) return
+  DeskThing.send({ type: 'response', request: requestId, payload: { ok: true, data } })
+}
+
+const fail = (requestId: string | undefined, error: unknown): void => {
+  const message = error instanceof Error ? error.message : String(error)
+  console.error('[ForgeDeck] request failed:', error)
+  if (!requestId) return
+  DeskThing.send({ type: 'response', request: requestId, payload: { ok: false, error: message } })
+}
+
+const bootstrap = async (): Promise<AppBootstrap> => ({
+  profiles: store.getProfiles(),
+  activeProfileId: store.getActiveProfileId(),
+  context: currentProject,
+  secretInfo: { mode: store.getSecretMode(), keyringAvailable: await isKeyringAvailable() },
+  preferences: settings.getPreferences(),
+})
+
+const handleGet = async (message: RequestMessage): Promise<void> => {
+  const payload = (message.payload ?? {}) as Record<string, unknown>
+  const requestId = typeof payload.__requestId === 'string' ? payload.__requestId : undefined
+  try {
+    switch (message.request) {
+      case 'profiles':
+        respond(requestId, await bootstrap())
+        break
+      case 'context':
+        respond(requestId, currentProject)
+        break
+      case 'appSettings':
+        respond(requestId, {
+          refreshInterval: settings.getRefreshInterval(),
+          secretMode: store.getSecretMode(),
+          keyringAvailable: await isKeyringAvailable(),
+          projectDetection: settings.isProjectDetectionEnabled(),
+          projectRoot: settings.getProjectRoot() ?? '',
+          insecureTlsDefault: settings.getInsecureTlsDefault(),
+          preferences: settings.getPreferences(),
+        })
+        break
+      case 'repos':
+        respond(requestId, await service.getRepos(payload.profileIds as string[] | undefined))
+        break
+      case 'issues':
+        respond(
+          requestId,
+          await service.getIssues(payload.profileIds as string[] | undefined, payload.repo as RepoTarget | undefined),
+        )
+        break
+      case 'pulls':
+        respond(
+          requestId,
+          await service.getPulls(payload.profileIds as string[] | undefined, payload.repo as RepoTarget | undefined),
+        )
+        break
+      case 'notifications':
+        respond(requestId, await service.getNotifications(payload.profileIds as string[] | undefined))
+        break
+      case 'pipelines':
+        respond(
+          requestId,
+          await service.getPipelines(String(payload.profileId), payload.repoFullName ? String(payload.repoFullName) : undefined),
+        )
+        break
+      case 'repo':
+        respond(requestId, await service.getRepoDetail(String(payload.profileId), String(payload.repoFullName)))
+        break
+      case 'issue':
+        respond(
+          requestId,
+          await service.getIssueDetail(String(payload.profileId), String(payload.repoFullName), Number(payload.number)),
+        )
+        break
+      case 'pull':
+        respond(
+          requestId,
+          await service.getPullDetail(String(payload.profileId), String(payload.repoFullName), Number(payload.number)),
+        )
+        break
+      case 'profile':
+        respond(requestId, await service.getProfileInfo(String(payload.profileId)))
+        break
+      default:
+        throw new Error(`Unknown request: ${String(message.request)}`)
+    }
+  } catch (error) {
+    fail(requestId, error)
+  }
+}
+
+const handleSet = async (message: RequestMessage): Promise<void> => {
+  const payload = (message.payload ?? {}) as Record<string, unknown>
+  const requestId = typeof payload.__requestId === 'string' ? payload.__requestId : undefined
+  try {
+    switch (message.request) {
+      case 'profile:save': {
+        const draft = payload.draft as ProfileDraft
+        if (!draft) throw new Error('Missing profile draft')
+        const saved = await store.upsertProfile(draft, draft.token)
+        if (draft.token) {
+          void service
+            .testProfile(draft)
+            .then(async (result) => {
+              if (result.ok && result.login) {
+                await store.patchProfile(saved.id, {
+                  username: result.login,
+                  displayName: result.name,
+                  avatarUrl: result.avatarUrl,
+                })
+                await settings.syncProfileSettings(store.getProfiles())
+                pushProfiles()
+              }
+            })
+            .catch(() => undefined)
+        }
+        await settings.syncProfileSettings(store.getProfiles())
+        pushProfiles()
+        respond(requestId, saved)
+        break
+      }
+      case 'profile:delete': {
+        const profileId = String(payload.profileId)
+        await store.removeProfile(profileId)
+        await settings.removeProfileSettings(profileId)
+        await settings.clearDefaultProfile(profileId)
+        pushProfiles()
+        respond(requestId, true)
+        break
+      }
+      case 'profile:reorder': {
+        const ids = (payload.ids as string[]) ?? []
+        store.reorder(ids)
+        pushProfiles()
+        respond(requestId, store.getProfiles())
+        break
+      }
+      case 'profile:colors': {
+        const profileId = String(payload.profileId)
+        const patch: { primaryColor?: string; secondaryColor?: string } = {}
+        if (typeof payload.primaryColor === 'string') patch.primaryColor = payload.primaryColor
+        if (typeof payload.secondaryColor === 'string') patch.secondaryColor = payload.secondaryColor
+        const profile = await store.patchProfile(profileId, patch)
+        if (profile) await settings.syncProfileSettings([profile])
+        pushProfiles()
+        respond(requestId, profile)
+        break
+      }
+      case 'profile:active': {
+        store.setActiveProfileId(String(payload.profileId))
+        respond(requestId, true)
+        break
+      }
+      case 'profile:test': {
+        const draft = payload.draft as ProfileDraft
+        const profileId = payload.profileId as string | undefined
+        const storedToken = profileId ? await store.getToken(profileId) : undefined
+        respond(requestId, await service.testProfile(draft, storedToken))
+        break
+      }
+      case 'notification:read':
+        await service.markNotificationRead(String(payload.profileId), String(payload.id))
+        respond(requestId, true)
+        break
+      case 'issue:comment':
+        await service.comment(
+          String(payload.profileId),
+          String(payload.repoFullName),
+          Number(payload.number),
+          String(payload.body ?? ''),
+          payload.kind === 'pull' ? 'pull' : 'issue',
+        )
+        respond(requestId, true)
+        break
+      case 'issue:state':
+        await service.setIssueState(
+          String(payload.profileId),
+          String(payload.repoFullName),
+          Number(payload.number),
+          payload.state === 'closed' ? 'closed' : 'open',
+          payload.kind === 'pull' ? 'pull' : 'issue',
+        )
+        respond(requestId, true)
+        break
+      case 'repo:star':
+        await service.setStarred(String(payload.profileId), String(payload.repoFullName), Boolean(payload.starred))
+        respond(requestId, true)
+        break
+      case 'settings:zoom': {
+        await settings.setZoom(Number(payload.zoom))
+        respond(requestId, true)
+        break
+      }
+      case 'open:url':
+        DeskThing.openUrl(String(payload.url))
+        respond(requestId, true)
+        break
+      case 'refresh':
+        service.refresh(payload.profileIds as string[] | undefined)
+        detectContext()
+        pushContext()
+        respond(requestId, true)
+        break
+      default:
+        throw new Error(`Unknown request: ${String(message.request)}`)
+    }
+  } catch (error) {
+    fail(requestId, error)
+  }
+}
+
+const start = async (): Promise<void> => {
+  console.log('[ForgeDeck] Starting')
+  await store.load()
+
+  settings = new SettingsManager(store, {
+    onProfilesChanged: () => {
+      void settings.syncProfileSettings(store.getProfiles())
+      pushProfiles()
+    },
+    onGlobalsChanged: () => {
+      service.setTtlMinutes(settings.getRefreshInterval())
+      detectContext()
+      pushContext()
+    },
+  })
+
+  await settings.init()
+  await store.setSecretMode(settings.getSecretMode())
+  service.setTtlMinutes(settings.getRefreshInterval())
+  await settings.syncProfileSettings(store.getProfiles())
+  detectContext()
+
+  DeskThing.on('get', (data) => handleGet(data as unknown as RequestMessage))
+  DeskThing.on('set', (data) => handleSet(data as unknown as RequestMessage))
+  DeskThing.on(DESKTHING_EVENTS.SETTINGS, async (data) => {
+    const payload = (data as { payload?: AppSettings }).payload
+    if (payload) await settings.handleSettingsUpdate(payload)
+  })
+
+  let lastTick = Date.now()
+  cancelTicker = DeskThing.setInterval(async () => {
+    const interval = settings.getRefreshInterval() * 60_000
+    if (Date.now() - lastTick >= interval) {
+      lastTick = Date.now()
+      service.refresh()
+    }
+    detectContext()
+    pushContext()
+    return false
+  }, 30_000)
+}
+
+const stop = async (): Promise<void> => {
+  console.log('[ForgeDeck] Stopping')
+  cancelTicker?.()
+  cancelTicker = undefined
+}
+
+DeskThing.on(DESKTHING_EVENTS.START, start)
+DeskThing.on(DESKTHING_EVENTS.STOP, stop)

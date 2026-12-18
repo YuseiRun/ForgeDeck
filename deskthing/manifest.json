@@ -1,0 +1,15 @@
+{
+  "id": "forgedeck",
+  "requires": [],
+  "label": "ForgeDeck",
+  "version": "0.3.8",
+  "description": "Your GitHub, Codeberg and Forgejo accounts in one place: repositories, issues, pull requests, pipelines and notifications.",
+  "author": "chad",
+  "platforms": ["linux", "windows", "mac"],
+  "homepage": "",
+  "repository": "",
+  "tags": ["webappOnly"],
+  "requiredVersions": { "server": ">=0.11.0", "client": ">=0.11.0" },
+  "updateUrl": "",
+  "template": "full"
+}
