@@ -1,5 +1,5 @@
 import { DeskThing } from '@deskthing/server'
-import type { ForgeProfile, ProfileDraft, ProviderKind } from '../shared/types'
+import type { ForgeProfile, NotificationItem, ProfileDraft, ProviderKind } from '../shared/types'
 import { COLOR_PALETTE, PROVIDER_META } from './constants'
 import { isKeyringAvailable, keyringDelete, keyringGet, keyringSet } from './secrets'
 
@@ -12,6 +12,10 @@ interface PersistedState {
   tokens?: Record<string, string>
   /** Copy of the shared avatar image (data URL), kept even if the source file moves. */
   globalAvatar?: string
+  /** Locally generated notifications (pipeline failures). */
+  ciNotifications?: NotificationItem[]
+  /** Keys of pipeline runs already notified about. */
+  notifiedRuns?: string[]
 }
 
 const STATE_VERSION = 1
@@ -73,6 +77,8 @@ export class ProfileStore {
         activeProfileId: typeof saved.activeProfileId === 'string' ? saved.activeProfileId : 'all',
         tokens: saved.tokens && typeof saved.tokens === 'object' ? { ...saved.tokens } : {},
         globalAvatar: typeof saved.globalAvatar === 'string' ? saved.globalAvatar : undefined,
+        ciNotifications: Array.isArray(saved.ciNotifications) ? saved.ciNotifications : [],
+        notifiedRuns: Array.isArray(saved.notifiedRuns) ? saved.notifiedRuns : [],
       }
       // Derive the token flag for data saved before it existed.
       this.state.profiles = this.state.profiles.map((profile) => ({
@@ -121,6 +127,8 @@ export class ProfileStore {
       activeProfileId: this.state.activeProfileId,
       tokens: this.state.tokens ?? {},
       globalAvatar: this.state.globalAvatar,
+      ciNotifications: this.state.ciNotifications ?? [],
+      notifiedRuns: this.state.notifiedRuns ?? [],
     })
   }
 
@@ -148,6 +156,40 @@ export class ProfileStore {
   setGlobalAvatar(dataUrl: string | undefined): void {
     this.ensureLoaded()
     this.state.globalAvatar = dataUrl
+    this.persist()
+  }
+
+  getCiNotifications(): NotificationItem[] {
+    this.ensureLoaded()
+    return [...(this.state.ciNotifications ?? [])]
+  }
+
+  addCiNotifications(items: NotificationItem[]): void {
+    this.ensureLoaded()
+    const existing = this.state.ciNotifications ?? []
+    const ids = new Set(existing.map((item) => item.id))
+    const merged = [...items.filter((item) => !ids.has(item.id)), ...existing].slice(0, 50)
+    this.state.ciNotifications = merged
+    this.persist()
+  }
+
+  markCiNotificationRead(id: string): void {
+    this.ensureLoaded()
+    this.state.ciNotifications = (this.state.ciNotifications ?? []).map((item) =>
+      item.id === id ? { ...item, unread: false } : item,
+    )
+    this.persist()
+  }
+
+  getNotifiedRuns(): string[] {
+    this.ensureLoaded()
+    return [...(this.state.notifiedRuns ?? [])]
+  }
+
+  markRunsNotified(keys: string[]): void {
+    this.ensureLoaded()
+    const merged = [...new Set([...(this.state.notifiedRuns ?? []), ...keys])]
+    this.state.notifiedRuns = merged.slice(-500)
     this.persist()
   }
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import type { ForgeProfile, IssueSummary, PipelineRun, PullSummary, RepoSummary } from '../../shared/types'
 import { appActions, profileFor, useAppState, type HomeView } from '../stores/appStore'
 import { relativeTime, withAlpha } from '../utils/format'
@@ -166,6 +166,17 @@ export const DashboardView = ({ view }: { view: DashboardView }): React.ReactEle
   const pipelines = isRepo ? repoData?.pipelines ?? [] : state.pipelines
 
   const [tab, setTab] = useState<DashTab>(isRepo ? 'issues' : 'repos')
+
+  // Keep the CI view live while it is open: running pipelines update, and new
+  // failures/successes are picked up by the server watcher.
+  useEffect(() => {
+    if (tab !== 'pipelines') return
+    const timer = setInterval(() => {
+      if (view.kind === 'repo') void appActions.loadPipelines(view.profileId, view.repoFullName)
+      else void appActions.loadPipelines(view.profileId)
+    }, 30_000)
+    return () => clearInterval(timer)
+  }, [tab, view])
 
   const tabs: Array<{ id: DashTab; label: string; count: number }> = [
     ...(isRepo ? [] : [{ id: 'repos' as DashTab, label: 'Repos', count: repos.length }]),

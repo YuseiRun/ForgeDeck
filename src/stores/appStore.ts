@@ -237,7 +237,17 @@ const loadProfileInfo = async (profileId: string, silent = false): Promise<void>
   }
 }
 
-const loadPipelines = async (profileId: string | 'all'): Promise<void> => {
+const loadPipelines = async (profileId: string | 'all', repoFullName?: string): Promise<void> => {
+  if (repoFullName) {
+    if (profileId === 'all') return
+    try {
+      const bundle = await request<DataBundle<PipelineRun>>('get', 'pipelines', { profileId, repoFullName })
+      patchRepoData(repoKey(profileId, repoFullName), { pipelines: bundle.items })
+    } catch (error) {
+      toast(messageOf(error), 'error')
+    }
+    return
+  }
   const key = `pipelines:${profileId}`
   if (getState().loading[key]) return
   setState({ pipelinesKey: profileId, pipelines: [] })
@@ -617,6 +627,7 @@ const init = async (): Promise<void> => {
       })
     }
     if (message.request === 'context') setState({ context: message.payload as CurrentProject | null })
+    if (message.request === 'notifications') void loadNotifications()
   })
 
   try {

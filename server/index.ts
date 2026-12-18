@@ -1,7 +1,7 @@
 import { DeskThing } from '@deskthing/server'
 import { DESKTHING_EVENTS } from '@deskthing/types'
 import type { AppSettings } from '@deskthing/types'
-import type { AppBootstrap, CurrentProject, ProfileDraft, RepoTarget, RequestMessage } from '../shared/types'
+import type { AppBootstrap, CurrentProject, NotificationItem, ProfileDraft, RepoTarget, RequestMessage } from '../shared/types'
 import { detectCurrentProject } from './context'
 import { profileSettingId } from './constants'
 import { isKeyringAvailable } from './secrets'
@@ -101,9 +101,14 @@ const handleGet = async (message: RequestMessage): Promise<void> => {
           await service.getPulls(payload.profileIds as string[] | undefined, payload.repo as RepoTarget | undefined),
         )
         break
-      case 'notifications':
-        respond(requestId, await service.getNotifications(payload.profileIds as string[] | undefined))
+      case 'notifications': {
+        const bundle = await service.getNotifications(payload.profileIds as string[] | undefined)
+        const merged = [...store.getCiNotifications(), ...bundle.items].sort((a, b) =>
+          b.updatedAt.localeCompare(a.updatedAt),
+        )
+        respond(requestId, { items: merged, errors: bundle.errors })
         break
+      }
       case 'pipelines':
         respond(
           requestId,
@@ -209,10 +214,17 @@ const handleSet = async (message: RequestMessage): Promise<void> => {
         respond(requestId, await service.testProfile(draft, storedToken))
         break
       }
-      case 'notification:read':
-        await service.markNotificationRead(String(payload.profileId), String(payload.id))
+      case 'notification:read': {
+        const notificationId = String(payload.id)
+        if (notificationId.startsWith('ci:')) {
+          store.markCiNotificationRead(notificationId)
+          pushNotifications()
+        } else {
+          await service.markNotificationRead(String(payload.profileId), notificationId)
+        }
         respond(requestId, true)
         break
+      }
       case 'issue:comment':
         await service.comment(
           String(payload.profileId),
@@ -266,7 +278,68 @@ const handleSet = async (message: RequestMessage): Promise<void> => {
 }
 
 let listenersRegistered = false
-let tickerLastRun = Date.now()
+let tickerLastRun = 0
+let checkingPipelines = false
+
+const pushNotifications = (): void => {
+  // The client re-fetches the merged list (remote + local CI notifications).
+  DeskThing.send({ type: 'update', request: 'notifications', payload: null })
+}
+
+/**
+ * Watches recent pipeline runs and turns newly completed ones into inbox
+ * notifications. Runs older than an hour are treated as history so a fresh
+ * install does not flood the inbox.
+ */
+const checkPipelineResults = async (): Promise<void> => {
+  if (checkingPipelines) return
+  checkingPipelines = true
+  try {
+    const profiles = store.getProfiles().filter((profile) => profile.enabled)
+    if (profiles.length === 0) return
+    const known = new Set(store.getNotifiedRuns())
+    const fresh: NotificationItem[] = []
+    const newKeys: string[] = []
+    const cutoff = Date.now() - 60 * 60_000
+
+    for (const profile of profiles) {
+      try {
+        const bundle = await service.getPipelines(profile.id)
+        for (const run of bundle.items) {
+          if (run.status !== 'failure' && run.status !== 'success') continue
+          const stamp = run.updatedAt ?? run.createdAt
+          const key = `${run.profileId}:${run.repoFullName}:${run.id}:${stamp}`
+          if (known.has(key)) continue
+          known.add(key)
+          newKeys.push(key)
+          if (!stamp || new Date(stamp).getTime() < cutoff) continue
+          fresh.push({
+            profileId: run.profileId,
+            id: `ci:${key}`,
+            repoFullName: run.repoFullName,
+            title: `Pipeline ${run.status === 'success' ? 'passed' : 'failed'}: ${run.name}`,
+            reason: run.branch ? `CI · ${run.branch}` : 'CI',
+            unread: true,
+            updatedAt: stamp,
+            webUrl: run.webUrl,
+            type: 'other',
+          })
+        }
+      } catch (error) {
+        console.warn(`[ForgeDeck] pipeline check failed for ${profile.label}:`, error)
+      }
+    }
+
+    if (newKeys.length > 0) store.markRunsNotified(newKeys)
+    if (fresh.length > 0) {
+      const newest = fresh.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3)
+      store.addCiNotifications(newest)
+      pushNotifications()
+    }
+  } finally {
+    checkingPipelines = false
+  }
+}
 
 const registerListeners = (): void => {
   if (listenersRegistered) return
@@ -295,6 +368,7 @@ const startTicker = (): void => {
       if (Date.now() - tickerLastRun >= interval) {
         tickerLastRun = Date.now()
         service.refresh()
+        void checkPipelineResults()
       }
       detectContext()
       pushContext()
