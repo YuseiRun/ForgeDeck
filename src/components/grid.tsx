@@ -33,22 +33,31 @@ export const ProfileGrid = (): React.ReactElement => {
           borderColor: withAlpha(preferences.allSecondaryColor, 0.2),
         }}
       >
-        <span
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-white"
-          style={{
-            background:
-              dots.length > 0
-                ? `conic-gradient(${dots.map((profile, index) => `${profile.primaryColor} ${(index * 360) / dots.length}deg ${((index + 1) * 360) / dots.length}deg`).join(', ')})`
-                : '#1e293b',
-          }}
-        >
+        {preferences.globalAvatar ? (
+          <img
+            src={preferences.globalAvatar}
+            alt=""
+            className="h-14 w-14 shrink-0 rounded-full object-cover"
+            style={{ border: `2px solid ${withAlpha(preferences.allSecondaryColor, 0.3)}` }}
+          />
+        ) : (
           <span
-            className="flex h-10 w-10 items-center justify-center rounded-full"
-            style={{ backgroundColor: preferences.allPrimaryColor }}
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-white"
+            style={{
+              background:
+                dots.length > 0
+                  ? `conic-gradient(${dots.map((profile, index) => `${profile.primaryColor} ${(index * 360) / dots.length}deg ${((index + 1) * 360) / dots.length}deg`).join(', ')})`
+                  : '#1e293b',
+            }}
           >
-            <Icon name="grid" size={20} />
+            <span
+              className="flex h-10 w-10 items-center justify-center rounded-full"
+              style={{ backgroundColor: preferences.allPrimaryColor }}
+            >
+              <Icon name="grid" size={20} />
+            </span>
           </span>
-        </span>
+        )}
         <div className="min-w-0 flex-1">
           <p className="text-[20px] font-bold">All Profiles</p>
           <p className="truncate text-[14px] opacity-80">

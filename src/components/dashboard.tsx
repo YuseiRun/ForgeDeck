@@ -179,7 +179,7 @@ export const DashboardView = ({ view }: { view: DashboardView }): React.ReactEle
     ? state.profileInfos[view.profileId]?.avatarUrl ?? repoProfile?.avatarUrl
     : profile
       ? state.profileInfos[profile.id]?.avatarUrl ?? profile.avatarUrl
-      : undefined
+      : state.preferences.globalAvatar
   const title =
     view.kind === 'repo' ? view.repoFullName : view.profileId === 'all' ? 'All Profiles' : profile?.label ?? 'Unknown profile'
   const subtitle =

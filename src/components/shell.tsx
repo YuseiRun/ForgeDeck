@@ -32,7 +32,9 @@ const ProfileMenu = (): React.ReactElement => {
   })()
   const activeProfile = profileFor(state.profiles, activeProfileId)
   const info = activeProfile ? state.profileInfos[activeProfile.id] : undefined
-  const avatarUrl = state.preferences.globalAvatar ?? info?.avatarUrl ?? activeProfile?.avatarUrl
+  const avatarUrl = activeProfile
+    ? info?.avatarUrl ?? activeProfile.avatarUrl
+    : state.preferences.globalAvatar
   const primary = activeProfile?.primaryColor ?? state.preferences.allPrimaryColor
   const secondary = activeProfile?.secondaryColor ?? state.preferences.allSecondaryColor
 

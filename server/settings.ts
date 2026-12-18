@@ -182,9 +182,9 @@ export class SettingsManager {
       },
       [SETTING_IDS.globalAvatar]: {
         id: SETTING_IDS.globalAvatar,
-        label: 'Profile picture (all accounts)',
+        label: 'Profile picture (All Profiles only)',
         description:
-          'Shown in the top bar for every account. A copy is saved inside the app, so moving or deleting the original file is safe.',
+          'Shown for the merged All Profiles view in the top bar. Individual accounts use their GitHub/GitLab/Forgejo profile picture. A copy is saved inside the app, so moving or deleting the original file is safe.',
         type: SETTING_TYPES.FILE,
         value: '',
         fileTypes: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'] }],
