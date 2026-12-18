@@ -57,7 +57,7 @@ const fieldLabel = (field: string): string => {
   }
 }
 
-const dashes = (text: string): string => `------------------------------------ ${text} ------------------------------------`
+const dashes = (text: string): string => `- ${text} -`
 
 export class SettingsManager {
   private globals: Record<string, unknown> = {}
