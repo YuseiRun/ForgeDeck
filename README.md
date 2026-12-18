@@ -54,6 +54,32 @@ npm run build   # produces dist/forgedeck-v<version>.zip
 Load the packaged zip into DeskThing, or run in dev mode against the emulator at
 `http://localhost:3000`.
 
+## Install from GitHub
+
+In DeskThing, open **Downloads / Apps** and use **Add Repository**, then enter:
+
+```
+https://github.com/YuseiRun/ForgeDeck
+```
+
+ForgeDeck then shows up in the app list and can be installed and updated from there.
+Updates are read from the `latest.json` asset of the newest GitHub release.
+
+## Releasing
+
+1. Bump the version in both `package.json` and `deskthing/manifest.json`.
+2. Commit and push to `main`.
+3. Tag the release and push the tag:
+
+   ```bash
+   git tag v0.4.13
+   git push origin v0.4.13
+   ```
+
+4. The `Release` workflow (`.github/workflows/release.yml`) runs typecheck and tests, builds
+   the app, and publishes a GitHub release with `forgedeck-v<version>.zip` and `latest.json`.
+   DeskThing users get the update from that release.
+
 Other scripts:
 
 ```bash
