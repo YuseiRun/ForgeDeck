@@ -493,8 +493,7 @@ const setColors = async (profileId: string, primaryColor: string, secondaryColor
   }
 }
 
-const markNotificationRead = async (notification: NotificationItem): Promise<void> => {
-  setState({
+const markNotificationRead = async (notification: NotificationItem): Promise<void> => {  setState({
     notifications: getState().notifications.map((entry) =>
       entry.profileId === notification.profileId && entry.id === notification.id ? { ...entry, unread: false } : entry,
     ),
@@ -504,6 +503,16 @@ const markNotificationRead = async (notification: NotificationItem): Promise<voi
   } catch (error) {
     toast(messageOf(error), 'error')
   }
+}
+
+const markAllNotificationsRead = async (): Promise<void> => {
+  setState({ notifications: getState().notifications.map((notification) => ({ ...notification, unread: false })) })
+  try {
+    await request('set', 'notifications:readAll')
+  } catch (error) {
+    toast(messageOf(error), 'error')
+  }
+  void loadNotifications()
 }
 
 const commentIssue = async (detail: IssueDetail | PullDetail, body: string): Promise<boolean> => {
@@ -694,6 +703,7 @@ export const appActions = {
   testAccount,
   setColors,
   markNotificationRead,
+  markAllNotificationsRead,
   commentIssue,
   setIssueState,
   starRepo,

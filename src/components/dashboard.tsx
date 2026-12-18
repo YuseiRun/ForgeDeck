@@ -121,14 +121,26 @@ const ThreadRow = ({ item, onOpen }: { item: IssueSummary; onOpen: () => void })
   )
 }
 
+const PipelineStatusIcon = ({ status }: { status: PipelineRun['status'] }): React.ReactElement => (
+  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white">
+    {status === 'failure' ? (
+      <Icon name="x" size={20} className="text-red-600" />
+    ) : status === 'success' ? (
+      <span className="h-5 w-5 rounded-full bg-green-500" />
+    ) : status === 'in_progress' || status === 'queued' ? (
+      <span className="h-5 w-5 animate-spin rounded-full border-[3px] border-amber-500 border-t-transparent" />
+    ) : (
+      <span className="h-4 w-4 rounded-full bg-slate-400" />
+    )}
+  </span>
+)
+
 const PipelineRow = ({ run }: { run: PipelineRun }): React.ReactElement => {
   const { profiles } = useAppState()
   const profile = profileFor(profiles, run.profileId)
   return (
     <RowShell profile={profile} onClick={() => appActions.openUrl(run.webUrl)}>
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: withAlpha(profile?.secondaryColor ?? '#ffffff', 0.15) }}>
-        <StatusDot state={run.status} />
-      </span>
+      <PipelineStatusIcon status={run.status} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[17px] font-semibold leading-snug">{run.name}</span>
         <span className="block truncate text-[12px]" style={metaStyle(profile)}>

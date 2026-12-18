@@ -20,9 +20,14 @@ export const InboxView = (): React.ReactElement => {
         <p className="text-[14px] text-slate-500">
           {unread} unread across {accounts} {accounts === 1 ? 'account' : 'accounts'}
         </p>
-        <Button variant={unreadOnly ? 'primary' : 'secondary'} onClick={() => setUnreadOnly((value) => !value)}>
-          {unreadOnly ? 'Unread only' : 'Show unread only'}
-        </Button>
+        <div className="flex shrink-0 gap-1.5">
+          <Button variant="secondary" disabled={unread === 0} onClick={() => void appActions.markAllNotificationsRead()}>
+            <Icon name="check" size={15} /> Mark all read
+          </Button>
+          <Button variant={unreadOnly ? 'primary' : 'secondary'} onClick={() => setUnreadOnly((value) => !value)}>
+            {unreadOnly ? 'Unread only' : 'Show unread only'}
+          </Button>
+        </div>
       </div>
 
       {state.loading.notifications && items.length === 0 ? (

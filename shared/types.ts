@@ -234,6 +234,7 @@ export type SetRequest =
   | 'profile:colors'
   | 'profile:active'
   | 'notification:read'
+  | 'notifications:readAll'
   | 'issue:comment'
   | 'issue:state'
   | 'repo:star'

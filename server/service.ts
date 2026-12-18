@@ -285,6 +285,23 @@ export class ForgeService {
     this.invalidate(profileId)
   }
 
+  /** Marks every unread forge notification as read, across accounts. */
+  async markAllNotificationsRead(): Promise<void> {
+    const bundle = await this.getNotifications()
+    for (const item of bundle.items) {
+      if (!item.unread) continue
+      const profile = this.store.getProfile(item.profileId)
+      if (!profile) continue
+      try {
+        const adapter = await this.adapterFor(profile)
+        await adapter.markNotificationRead(item.id)
+      } catch (error) {
+        console.warn(`[ForgeDeck] could not mark ${item.id} read:`, error)
+      }
+    }
+    this.refresh()
+  }
+
   async setStarred(profileId: string, fullName: string, starred: boolean): Promise<void> {
     const profile = this.store.getProfile(profileId)
     if (!profile) throw new Error('Unknown profile')

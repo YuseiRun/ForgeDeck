@@ -214,6 +214,13 @@ const handleSet = async (message: RequestMessage): Promise<void> => {
         respond(requestId, await service.testProfile(draft, storedToken))
         break
       }
+      case 'notifications:readAll': {
+        store.markAllCiNotificationsRead()
+        await service.markAllNotificationsRead()
+        pushNotifications()
+        respond(requestId, true)
+        break
+      }
       case 'notification:read': {
         const notificationId = String(payload.id)
         if (notificationId.startsWith('ci:')) {

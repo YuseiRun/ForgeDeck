@@ -181,6 +181,12 @@ export class ProfileStore {
     this.persist()
   }
 
+  markAllCiNotificationsRead(): void {
+    this.ensureLoaded()
+    this.state.ciNotifications = (this.state.ciNotifications ?? []).map((item) => ({ ...item, unread: false }))
+    this.persist()
+  }
+
   getNotifiedRuns(): string[] {
     this.ensureLoaded()
     return [...(this.state.notifiedRuns ?? [])]
