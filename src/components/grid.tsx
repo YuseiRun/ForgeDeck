@@ -1,9 +1,9 @@
 import React from 'react'
-import { PROVIDER_META } from '../../shared/meta'
+
 import { appActions, avatarFor, useAppState } from '../stores/appStore'
-import { withAlpha, plural } from '../utils/format'
+import { withAlpha, plural, initials } from '../utils/format'
 import { ErrorBanner } from './shell'
-import { Avatar, EmptyState, Icon, ProviderBadge } from './ui'
+import { EmptyState, Icon, ProviderBadge } from './ui'
 
 export const ProfileGrid = (): React.ReactElement => {
   const state = useAppState()
@@ -86,41 +86,35 @@ export const ProfileGrid = (): React.ReactElement => {
               <button
                 key={profile.id}
                 onClick={() => appActions.openProfile(profile.id, profile.label)}
-                className="flex h-[136px] flex-col justify-between rounded-2xl border p-3.5 text-left active:opacity-90"
+                className="relative h-[136px] overflow-hidden rounded-2xl border text-left active:opacity-90"
                 style={{
                   backgroundColor: profile.primaryColor,
                   color: profile.secondaryColor,
-                  borderColor: withAlpha(profile.secondaryColor, 0.2),
+                  borderColor: withAlpha(profile.secondaryColor, 0.25),
                 }}
               >
-                <div className="flex items-center gap-2.5">
-                  <Avatar
-                    url={avatar}
-                    label={profile.username ?? profile.label}
-                    size={52}
-                    background={withAlpha(profile.secondaryColor, 0.18)}
-                    color={profile.secondaryColor}
-                    ringPrimary={profile.primaryColor}
-                    ringSecondary={profile.secondaryColor}
-                  />
-                  <div className="min-w-0">
-                    <p className="truncate text-[19px] font-bold leading-tight">{profile.label}</p>
-                    <p className="truncate text-[13px] opacity-80">
-                      {profile.username ? `@${profile.username}` : PROVIDER_META[profile.provider].label}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between text-[13px] opacity-85">
-                  <span className="flex items-center gap-1.5 truncate">
-                    {preferences.defaultProfileId === profile.id && (
-                      <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase" style={{ backgroundColor: withAlpha(profile.secondaryColor, 0.2) }}>
-                        default
-                      </span>
-                    )}
-                    {profileCounts.repos} repos · {profileCounts.issues + profileCounts.pulls} open
+                {avatar ? (
+                  <img src={avatar} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                ) : (
+                  <span
+                    className="absolute inset-0 flex items-center justify-center text-[38px] font-bold"
+                    style={{ color: profile.secondaryColor }}
+                  >
+                    {initials(profile.username ?? profile.label)}
+                  </span>
+                )}
+                <span
+                  className="absolute inset-x-0 bottom-0 flex items-center gap-2 px-2.5 py-2"
+                  style={{ backgroundColor: withAlpha(profile.primaryColor, 0.92), color: profile.secondaryColor }}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[17px] font-bold leading-tight">{profile.label}</span>
+                    <span className="block truncate text-[12px] opacity-80">
+                      {profileCounts.repos} repos · {profileCounts.issues + profileCounts.pulls} open
+                    </span>
                   </span>
                   <ProviderBadge provider={profile.provider} color={profile.secondaryColor} size={22} />
-                </div>
+                </span>
               </button>
             )
           })}
