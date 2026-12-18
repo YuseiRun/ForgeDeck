@@ -127,6 +127,8 @@ const handleGet = async (message: RequestMessage): Promise<void> => {
         break
       case 'profile':
         respond(requestId, await service.getProfileInfo(String(payload.profileId)))
+        // getProfileInfo caches the avatar locally; the client needs the updated profile.
+        pushProfiles()
         break
       default:
         throw new Error(`Unknown request: ${String(message.request)}`)
@@ -161,7 +163,9 @@ const handleSet = async (message: RequestMessage): Promise<void> => {
             })
             .catch(() => undefined)
         }
-        await settings.syncProfileSettings(store.getProfiles())
+        void settings
+          .syncProfileSettings(store.getProfiles())
+          .catch((error) => console.error('[ForgeDeck] settings sync after save failed:', error))
         pushProfiles()
         respond(requestId, saved)
         break

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { AppPreferences, TabId } from '../../shared/types'
 import { request } from '../lib/deskthing'
-import { appActions, canGoForward, currentView, profileFor, useAppState } from '../stores/appStore'
+import { appActions, avatarFor, canGoForward, currentView, profileFor, useAppState } from '../stores/appStore'
 import { withAlpha } from '../utils/format'
 import { Avatar, Button, Icon, IconButton, Pill, Spinner } from './ui'
 
@@ -32,9 +32,7 @@ const ProfileMenu = (): React.ReactElement => {
   })()
   const activeProfile = profileFor(state.profiles, activeProfileId)
   const info = activeProfile ? state.profileInfos[activeProfile.id] : undefined
-  const avatarUrl = activeProfile
-    ? info?.avatarUrl ?? activeProfile.avatarUrl
-    : state.preferences.globalAvatar
+  const avatarUrl = activeProfile ? avatarFor(activeProfile, info) : state.preferences.globalAvatar
   const primary = activeProfile?.primaryColor ?? state.preferences.allPrimaryColor
   const secondary = activeProfile?.secondaryColor ?? state.preferences.allSecondaryColor
 

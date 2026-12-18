@@ -608,6 +608,13 @@ export class SettingsManager {
       await DeskThing.deleteSettings([...new Set([...currentIds, ...desiredIds])])
       this.currentSettings = {}
       await DeskThing.setSettings(ordered)
+    } catch (error) {
+      console.warn('[ForgeDeck] settings reorder failed, restoring values:', error)
+      try {
+        await DeskThing.setSettings(ordered)
+      } catch (inner) {
+        console.error('[ForgeDeck] could not restore settings:', inner)
+      }
     } finally {
       this.currentSettings = ordered
       this.reordering = false

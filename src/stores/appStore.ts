@@ -168,6 +168,10 @@ const repoKey = (profileId: string, fullName: string): string => `${profileId}:$
 export const profileFor = (profiles: ForgeProfile[], profileId?: string): ForgeProfile | undefined =>
   profiles.find((profile) => profile.id === profileId)
 
+/** Prefer the locally cached picture so the device needs no network access. */
+export const avatarFor = (profile?: ForgeProfile, info?: ForgeUserProfile): string | undefined =>
+  profile?.avatarData ?? info?.avatarUrl ?? profile?.avatarUrl
+
 /* ------------------------------------------------------------------ */
 /* Data loading                                                        */
 /* ------------------------------------------------------------------ */

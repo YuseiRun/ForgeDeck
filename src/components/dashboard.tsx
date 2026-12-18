@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { PROVIDER_META } from '../../shared/meta'
 import type { ForgeProfile, IssueSummary, PipelineRun, PullSummary, RepoSummary } from '../../shared/types'
-import { appActions, profileFor, useAppState, type HomeView } from '../stores/appStore'
+import { appActions, avatarFor, profileFor, useAppState, type HomeView } from '../stores/appStore'
 import { relativeTime, withAlpha, plural } from '../utils/format'
 import { ErrorBanner } from './shell'
 import { Avatar, EmptyState, Icon, Skeleton, StatusDot } from './ui'
@@ -176,9 +176,9 @@ export const DashboardView = ({ view }: { view: DashboardView }): React.ReactEle
     : { backgroundColor: state.preferences.allPrimaryColor, color: state.preferences.allSecondaryColor }
 
   const avatarUrl = isRepo
-    ? state.profileInfos[view.profileId]?.avatarUrl ?? repoProfile?.avatarUrl
+    ? avatarFor(repoProfile, state.profileInfos[view.profileId])
     : profile
-      ? state.profileInfos[profile.id]?.avatarUrl ?? profile.avatarUrl
+      ? avatarFor(profile, state.profileInfos[profile.id])
       : state.preferences.globalAvatar
   const title =
     view.kind === 'repo' ? view.repoFullName : view.profileId === 'all' ? 'All Profiles' : profile?.label ?? 'Unknown profile'

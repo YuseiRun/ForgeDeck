@@ -105,8 +105,9 @@ Tokens are only ever kept on the DeskThing server. API calls happen server-side.
 ### Profile pictures
 
 Profile pictures are initialized on application start. If you need your profile picture updated, restart the app.
-The picture is copied into the app's saved data, so it keeps working when the forge is offline or the account's
-image changes later. The uploaded picture in the settings is used only for the All Profiles view.
+The picture is downloaded by the server and copied into the app's saved data, so the Car Thing does not need
+network access to the forge (and it keeps working offline). The uploaded picture in the settings is used only
+for the All Profiles view.
 
 ## Settings
 

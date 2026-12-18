@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import type { ForgeProfile, ProfileDraft, ProviderKind } from '../../shared/types'
 import { PROVIDER_KINDS } from '../../shared/types'
 import { COLOR_PALETTE, PROVIDER_META, TEXT_COLOR_PALETTE } from '../../shared/meta'
-import { appActions, profileFor, useAppState, type View } from '../stores/appStore'
+import { appActions, avatarFor, profileFor, useAppState, type View } from '../stores/appStore'
 import { contrastRatio, contrastText, withAlpha } from '../utils/format'
 import { Avatar, Button, Field, Icon, IconButton, ProviderBadge, Toggle, inputClass } from './ui'
 
@@ -110,7 +110,7 @@ export const AccountManager = (): React.ReactElement => {
             style={{ borderLeft: `4px solid ${profile.primaryColor}` }}
           >
             <Avatar
-              url={info?.avatarUrl ?? profile.avatarUrl}
+              url={avatarFor(profile, info)}
               label={profile.username ?? profile.label}
               size={48}
               background={profile.primaryColor}

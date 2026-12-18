@@ -15,6 +15,7 @@ import type {
 } from '../shared/types'
 import { KeyedQueue, TtlCache } from './cache'
 import { ForgeHttpError } from './http'
+import { fetchAsDataUrl } from './http'
 import { createAdapter } from './providers/index'
 import type { ForgeAdapter } from './providers/types'
 import type { ProfileStore } from './store'
@@ -208,9 +209,11 @@ export class ForgeService {
         info.avatarUrl && !/^(https?:|data:)/i.test(info.avatarUrl)
           ? new URL(info.avatarUrl, profile.serverUrl).toString()
           : info.avatarUrl
+      const avatarData = avatarUrl ? await fetchAsDataUrl(avatarUrl, { insecureTls: profile.insecureTls }) : undefined
       if (avatarUrl || info.login) {
         await this.store.patchProfile(profileId, {
           avatarUrl,
+          ...(avatarData ? { avatarData } : {}),
           username: info.login,
           displayName: info.name,
         })

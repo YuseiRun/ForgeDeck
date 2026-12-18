@@ -71,6 +71,7 @@ interface RawResponse {
   status: number
   headers: Headers
   text: string
+  buffer: Buffer
 }
 
 /**
@@ -102,7 +103,13 @@ const insecureRequest = (
             if (Array.isArray(value)) value.forEach((entry) => headers.append(key, entry))
             else if (value !== undefined) headers.set(key, value)
           }
-          resolve({ status: response.statusCode ?? 0, headers, text: Buffer.concat(chunks).toString('utf8') })
+          const buffer = Buffer.concat(chunks)
+          resolve({
+            status: response.statusCode ?? 0,
+            headers,
+            text: buffer.toString('utf8'),
+            buffer,
+          })
         })
       },
     )
@@ -183,4 +190,36 @@ export const nextLink = (headers: Headers): string | undefined => {
   if (!link) return undefined
   const match = link.match(/<([^>]+)>;\s*rel="next"/)
   return match?.[1]
+}
+
+const MAX_IMAGE_BYTES = 512 * 1024
+
+/**
+ * Downloads an image and returns it as a data URL. The Car Thing can only
+ * reach the DeskThing host (ADB reverse), so remote avatars must travel with
+ * the profile data instead of being hot-linked.
+ */
+export async function fetchAsDataUrl(url: string, options: { insecureTls?: boolean } = {}): Promise<string | undefined> {
+  const headers = { Accept: 'image/*', 'User-Agent': 'ForgeDeck/0.1 (+DeskThing app)' }
+  try {
+    let buffer: Buffer
+    let contentType: string | undefined
+    if (options.insecureTls && url.startsWith('https:')) {
+      const raw = await insecureRequest(url, { method: 'GET', headers, timeoutMs: 15000 })
+      if (raw.status < 200 || raw.status >= 300) return undefined
+      buffer = raw.buffer
+      contentType = raw.headers.get('content-type') ?? undefined
+    } else {
+      const response = await fetch(url, { headers, signal: AbortSignal.timeout(15000) })
+      if (!response.ok) return undefined
+      buffer = Buffer.from(await response.arrayBuffer())
+      contentType = response.headers.get('content-type') ?? undefined
+    }
+    if (buffer.length === 0 || buffer.length > MAX_IMAGE_BYTES) return undefined
+    const mime = contentType?.startsWith('image/') ? contentType.split(';')[0].trim() : 'image/png'
+    return `data:${mime};base64,${buffer.toString('base64')}`
+  } catch (error) {
+    console.warn('[ForgeDeck] could not download image:', url, error)
+    return undefined
+  }
 }

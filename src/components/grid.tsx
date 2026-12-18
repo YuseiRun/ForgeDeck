@@ -1,6 +1,6 @@
 import React from 'react'
 import { PROVIDER_META } from '../../shared/meta'
-import { appActions, useAppState } from '../stores/appStore'
+import { appActions, avatarFor, useAppState } from '../stores/appStore'
 import { withAlpha, plural } from '../utils/format'
 import { ErrorBanner } from './shell'
 import { Avatar, EmptyState, Icon, ProviderBadge } from './ui'
@@ -80,7 +80,7 @@ export const ProfileGrid = (): React.ReactElement => {
         <div className="grid grid-cols-2 gap-2">
           {profiles.map((profile) => {
             const info = state.profileInfos[profile.id]
-            const avatar = info?.avatarUrl ?? profile.avatarUrl
+            const avatar = avatarFor(profile, info)
             const profileCounts = counts(profile.id)
             return (
               <button
