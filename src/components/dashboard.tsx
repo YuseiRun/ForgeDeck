@@ -1,10 +1,9 @@
 import React, { useState } from 'react'
-import { PROVIDER_META } from '../../shared/meta'
 import type { ForgeProfile, IssueSummary, PipelineRun, PullSummary, RepoSummary } from '../../shared/types'
-import { appActions, avatarFor, profileFor, useAppState, type HomeView } from '../stores/appStore'
-import { relativeTime, withAlpha, plural } from '../utils/format'
+import { appActions, profileFor, useAppState, type HomeView } from '../stores/appStore'
+import { relativeTime, withAlpha } from '../utils/format'
 import { ErrorBanner } from './shell'
-import { Avatar, EmptyState, Icon, Skeleton, StatusDot } from './ui'
+import { EmptyState, Icon, Skeleton, StatusDot } from './ui'
 
 type DashboardView = Extract<HomeView, { kind: 'profile' } | { kind: 'repo' }>
 type DashTab = 'repos' | 'issues' | 'pulls' | 'pipelines'
@@ -147,8 +146,6 @@ export const DashboardView = ({ view }: { view: DashboardView }): React.ReactEle
   const isRepo = view.kind === 'repo'
   const profile =
     view.kind === 'profile' && view.profileId !== 'all' ? profileFor(state.profiles, view.profileId) : undefined
-  const repoProfile = isRepo ? profileFor(state.profiles, view.profileId) : undefined
-  const surfaceProfile = isRepo ? repoProfile : profile
   const repoKey = isRepo ? `${view.profileId}:${view.repoFullName}` : ''
   const repoData = isRepo ? state.repoData[repoKey] : undefined
   const repo = isRepo
@@ -170,28 +167,6 @@ export const DashboardView = ({ view }: { view: DashboardView }): React.ReactEle
 
   const [tab, setTab] = useState<DashTab>(isRepo ? 'issues' : 'repos')
 
-  const secondary = surfaceProfile?.secondaryColor ?? state.preferences.allSecondaryColor
-  const headerStyle: React.CSSProperties = surfaceProfile
-    ? { backgroundColor: surfaceProfile.primaryColor, color: surfaceProfile.secondaryColor }
-    : { backgroundColor: state.preferences.allPrimaryColor, color: state.preferences.allSecondaryColor }
-
-  const avatarUrl = isRepo
-    ? avatarFor(repoProfile, state.profileInfos[view.profileId])
-    : profile
-      ? avatarFor(profile, state.profileInfos[profile.id])
-      : state.preferences.globalAvatar
-  const title =
-    view.kind === 'repo' ? view.repoFullName : view.profileId === 'all' ? 'All Profiles' : profile?.label ?? 'Unknown profile'
-  const subtitle =
-    view.kind === 'repo'
-      ? repo?.description ?? 'Repository'
-      : profile
-        ? `${PROVIDER_META[profile.provider].label}${profile.username ? ` · @${profile.username}` : ''}`
-        : `${plural(state.profiles.length, 'account')} merged`
-
-  const failing = pipelines.filter((run) => run.status === 'failure').length
-  const pending = pipelines.filter((run) => run.status === 'in_progress' || run.status === 'queued').length
-
   const tabs: Array<{ id: DashTab; label: string; count: number }> = [
     ...(isRepo ? [] : [{ id: 'repos' as DashTab, label: 'Repos', count: repos.length }]),
     { id: 'issues', label: 'Issues', count: issues.length },
@@ -208,29 +183,6 @@ export const DashboardView = ({ view }: { view: DashboardView }): React.ReactEle
 
   return (
     <div className="flex h-full flex-col">
-      {isRepo && (
-        <div className="shrink-0 px-3 py-2.5" style={headerStyle}>
-          <div className="flex items-center gap-3">
-            <Avatar url={avatarUrl} label={title} size={48} background={withAlpha(secondary, 0.2)} color={secondary} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[19px] font-bold leading-tight">{title}</p>
-              <p className="truncate text-[12px] opacity-80">{subtitle}</p>
-            </div>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5 text-[12px] font-medium">
-            <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: withAlpha(secondary, 0.16) }}>
-              {issues.length} issues
-            </span>
-            <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: withAlpha(secondary, 0.16) }}>
-              {plural(pulls.length, 'PR')}
-            </span>
-            <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: withAlpha(secondary, 0.16) }}>
-              {failing > 0 ? `${failing} failing` : pending > 0 ? `${pending} running` : 'CI green'}
-            </span>
-          </div>
-        </div>
-      )}
-
       <div className="flex shrink-0 gap-1 border-b border-[#161d25] bg-[#0b0f14] px-2 py-1.5">
         {tabs.map((entry) => (
           <button
