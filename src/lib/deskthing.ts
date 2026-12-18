@@ -37,7 +37,7 @@ export const request = <T>(type: 'get' | 'set', name: RequestName, payload?: unk
     const timer = setTimeout(() => {
       pending.delete(requestId)
       reject(new Error(`DeskThing did not answer "${name}" (timeout)`))
-    }, 60_000)
+    }, type === 'get' ? 60_000 : 20_000)
     pending.set(requestId, { resolve: resolve as (value: unknown) => void, reject, timer })
     const messagePayload =
       payload && typeof payload === 'object' ? { ...(payload as Record<string, unknown>), __requestId: requestId } : { __requestId: requestId }

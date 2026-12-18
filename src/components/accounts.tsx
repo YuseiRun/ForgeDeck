@@ -57,12 +57,12 @@ const ConfirmDelete = ({
   onCancel: () => void
   onConfirm: () => void
 }): React.ReactElement => (
-  <div className="fixed inset-0 z-50 flex flex-col bg-[#0b0f14] p-4">
+  <div className="fixed inset-0 z-50 flex flex-col bg-[#0b0f14] px-4 pb-8 pt-2">
     <div className="flex h-12 shrink-0 items-center gap-2">
-      <IconButton icon="back" label="Cancel" onClick={onCancel} />
+      <IconButton icon="back" label="Close" onClick={onCancel} />
       <span className="text-[18px] font-semibold text-slate-100">Delete account</span>
     </div>
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-4 text-center">
       <span
         className="flex h-20 w-20 items-center justify-center rounded-full"
         style={{ backgroundColor: withAlpha(profile.primaryColor, 0.2), color: profile.primaryColor }}
@@ -78,11 +78,11 @@ const ConfirmDelete = ({
       </p>
     </div>
     <div className="flex shrink-0 gap-2">
-      <Button variant="secondary" className="flex-1" onClick={onCancel}>
+      <Button variant="secondary" className="min-h-[56px] flex-1 text-[16px]" onClick={onCancel}>
         Cancel
       </Button>
-      <Button variant="danger" className="flex-1" onClick={onConfirm}>
-        <Icon name="trash" size={16} /> Delete
+      <Button variant="danger" className="min-h-[56px] flex-1 text-[16px]" onClick={onConfirm}>
+        <Icon name="trash" size={18} /> Delete
       </Button>
     </div>
   </div>

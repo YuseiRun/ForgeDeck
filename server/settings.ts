@@ -48,6 +48,8 @@ export class SettingsManager {
   private addSlotPending = false
   private lastAvatarPath: string | undefined
   private defaultOptionsSignature = ''
+  private manageOptionsSignature = ''
+  private manageDeletePending = false
 
   constructor(private store: ProfileStore, callbacks: SettingsCallbacks) {
     this.callbacks = callbacks
@@ -103,6 +105,24 @@ export class SettingsManager {
         id: SETTING_IDS.addConfirm,
         label: 'Add account now',
         description: 'Turn on to create the account from the fields above. The fields reset afterwards.',
+        type: SETTING_TYPES.BOOLEAN,
+        value: false,
+      },
+      [SETTING_IDS.manageAccount]: {
+        id: SETTING_IDS.manageAccount,
+        label: 'Manage accounts: account',
+        description: 'Select an existing account to remove.',
+        type: SETTING_TYPES.SELECT,
+        value: this.store.getProfiles()[0]?.id ?? '',
+        options: [
+          { label: '(no account)', value: '' },
+          ...this.store.getProfiles().map((profile) => ({ label: `${profile.label} (${profile.serverUrl})`, value: profile.id })),
+        ],
+      },
+      [SETTING_IDS.manageDelete]: {
+        id: SETTING_IDS.manageDelete,
+        label: 'Manage accounts: delete selected account',
+        description: 'Turn on to permanently delete the selected account, its token and its settings.',
         type: SETTING_TYPES.BOOLEAN,
         value: false,
       },
@@ -427,14 +447,6 @@ export class SettingsManager {
         type: SETTING_TYPES.BOOLEAN,
         value: profile.insecureTls,
       }
-      settings[profileSettingId(profile.id, 'delete')] = {
-        ...base,
-        id: profileSettingId(profile.id, 'delete'),
-        label: `${profile.label}: Delete this account`,
-        description: 'Turn on to remove this account, its token and its settings. This cannot be undone.',
-        type: SETTING_TYPES.BOOLEAN,
-        value: false,
-      }
     }
     await DeskThing.setSettings(settings)
 
@@ -445,6 +457,29 @@ export class SettingsManager {
         { label: 'None (show grid)', value: '' },
         ...profiles.map((profile) => ({ label: profile.label, value: profile.id })),
       ])
+    }
+
+    const manageOptions = [
+      { label: '(no account)', value: '' },
+      ...profiles.map((profile) => ({ label: `${profile.label} (${profile.serverUrl})`, value: profile.id })),
+    ]
+    const manageSignature = manageOptions.map((option) => `${option.value}|${option.label}`).join('~')
+    if (manageSignature !== this.manageOptionsSignature) {
+      this.manageOptionsSignature = manageSignature
+      await DeskThing.setSettingOptions(SETTING_IDS.manageAccount, manageOptions)
+    }
+    const selected = String(this.currentSettings[SETTING_IDS.manageAccount]?.value ?? '')
+    if (!profiles.some((profile) => profile.id === selected) && profiles.length > 0) {
+      await DeskThing.setSettings({
+        [SETTING_IDS.manageAccount]: {
+          id: SETTING_IDS.manageAccount,
+          label: 'Manage accounts: account',
+          description: 'Select an existing account to remove.',
+          type: SETTING_TYPES.SELECT,
+          value: profiles[0].id,
+          options: manageOptions,
+        },
+      })
     }
   }
 
@@ -526,6 +561,50 @@ export class SettingsManager {
     return true
   }
 
+  /** Delete the account selected in the "Manage accounts" settings block. */
+  private async handleManageSlot(settings: AppSettings): Promise<boolean> {
+    const confirm = settings[SETTING_IDS.manageDelete]?.value === true
+    if (!confirm) {
+      this.manageDeletePending = false
+      return false
+    }
+    if (this.manageDeletePending) return false
+    this.manageDeletePending = true
+
+    const profileId = String(settings[SETTING_IDS.manageAccount]?.value ?? '')
+    if (profileId) {
+      await this.store.removeProfile(profileId)
+      await this.removeProfileSettings(profileId)
+      await this.clearDefaultProfile(profileId)
+    }
+    await this.resetManageSlot()
+    return Boolean(profileId)
+  }
+
+  private async resetManageSlot(): Promise<void> {
+    const profiles = this.store.getProfiles()
+    await DeskThing.setSettings({
+      [SETTING_IDS.manageDelete]: {
+        id: SETTING_IDS.manageDelete,
+        label: 'Manage accounts: delete selected account',
+        description: 'Turn on to permanently delete the selected account, its token and its settings.',
+        type: SETTING_TYPES.BOOLEAN,
+        value: false,
+      },
+      [SETTING_IDS.manageAccount]: {
+        id: SETTING_IDS.manageAccount,
+        label: 'Manage accounts: account',
+        description: 'Select an existing account to remove.',
+        type: SETTING_TYPES.SELECT,
+        value: profiles[0]?.id ?? '',
+        options: [
+          { label: '(no account)', value: '' },
+          ...profiles.map((profile) => ({ label: `${profile.label} (${profile.serverUrl})`, value: profile.id })),
+        ],
+      },
+    })
+  }
+
   async handleSettingsUpdate(settings: AppSettings): Promise<void> {
     this.currentSettings = settings
     this.captureGlobals(settings)
@@ -534,6 +613,7 @@ export class SettingsManager {
     await this.syncGlobalAvatar(settings[SETTING_IDS.globalAvatar]?.value)
 
     if (await this.handleAddAccountSlot(settings)) profilesChanged = true
+    if (await this.handleManageSlot(settings)) profilesChanged = true
 
     for (const [id, setting] of Object.entries(settings)) {
       if (!id.startsWith('profile_')) continue
@@ -547,16 +627,6 @@ export class SettingsManager {
         if (typeof value === 'string' && value.trim()) {
           await this.store.setToken(profileId, value.trim())
           await DeskThing.setSettings({ [id]: { ...setting, value: '' } })
-        }
-        continue
-      }
-
-      if (field === 'delete') {
-        if (value === true) {
-          await this.store.removeProfile(profileId)
-          await this.removeProfileSettings(profileId)
-          await this.clearDefaultProfile(profileId)
-          profilesChanged = true
         }
         continue
       }
@@ -589,7 +659,6 @@ export class SettingsManager {
     if (mode !== this.store.getSecretMode()) {
       await this.store.setSecretMode(mode)
     }
-
     if (profilesChanged) this.callbacks.onProfilesChanged()
     this.callbacks.onGlobalsChanged()
   }

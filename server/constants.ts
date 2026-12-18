@@ -24,6 +24,8 @@ export const SETTING_IDS = {
   addPrimaryColor: 'newAccountPrimaryColor',
   addSecondaryColor: 'newAccountSecondaryColor',
   addConfirm: 'newAccountConfirm',
+  manageAccount: 'manageAccount',
+  manageDelete: 'manageDelete',
 } as const
 
 export const ADD_ACCOUNT_SETTING_IDS = [

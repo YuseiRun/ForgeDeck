@@ -3,6 +3,7 @@ import { DESKTHING_EVENTS } from '@deskthing/types'
 import type { AppSettings } from '@deskthing/types'
 import type { AppBootstrap, CurrentProject, ProfileDraft, RepoTarget, RequestMessage } from '../shared/types'
 import { detectCurrentProject } from './context'
+import { profileSettingId } from './constants'
 import { isKeyringAvailable } from './secrets'
 import { ForgeService } from './service'
 import { SettingsManager } from './settings'
@@ -13,6 +14,14 @@ const service = new ForgeService(store)
 let settings: SettingsManager
 let currentProject: CurrentProject | null = null
 let cancelTicker: (() => void) | undefined
+
+// A transient DeskThing channel error must never take the app process down.
+process.on('unhandledRejection', (reason) => {
+  console.error('[ForgeDeck] Unhandled rejection (process kept alive):', reason)
+})
+process.on('uncaughtException', (error) => {
+  console.error('[ForgeDeck] Uncaught exception (process kept alive):', error)
+})
 
 const pushProfiles = (): void => {
   DeskThing.send({ type: 'update', request: 'profiles', payload: store.getProfiles() })
@@ -247,46 +256,108 @@ const handleSet = async (message: RequestMessage): Promise<void> => {
   }
 }
 
-const start = async (): Promise<void> => {
-  console.log('[ForgeDeck] Starting')
-  await store.load()
+let listenersRegistered = false
+let tickerLastRun = Date.now()
 
-  settings = new SettingsManager(store, {
-    onProfilesChanged: () => {
-      void settings.syncProfileSettings(store.getProfiles())
-      pushProfiles()
-    },
-    onGlobalsChanged: () => {
-      service.setTtlMinutes(settings.getRefreshInterval())
+const registerListeners = (): void => {
+  if (listenersRegistered) return
+  listenersRegistered = true
+  DeskThing.on('get', (data) => {
+    void handleGet(data as unknown as RequestMessage).catch((error) => console.error('[ForgeDeck] get failed:', error))
+  })
+  DeskThing.on('set', (data) => {
+    void handleSet(data as unknown as RequestMessage).catch((error) => console.error('[ForgeDeck] set failed:', error))
+  })
+  DeskThing.on(DESKTHING_EVENTS.SETTINGS, (data) => {
+    const payload = (data as { payload?: AppSettings }).payload
+    if (!payload) return
+    void settings
+      .handleSettingsUpdate(payload)
+      .catch((error) => console.error('[ForgeDeck] settings update failed:', error))
+  })
+}
+
+const startTicker = (): void => {
+  if (cancelTicker) return
+  cancelTicker = DeskThing.setInterval(async () => {
+    try {
+      const interval = settings.getRefreshInterval() * 60_000
+      if (Date.now() - tickerLastRun >= interval) {
+        tickerLastRun = Date.now()
+        service.refresh()
+      }
       detectContext()
       pushContext()
-    },
-  })
-
-  await settings.init()
-  await store.setSecretMode(settings.getSecretMode())
-  service.setTtlMinutes(settings.getRefreshInterval())
-  await settings.syncProfileSettings(store.getProfiles())
-  detectContext()
-
-  DeskThing.on('get', (data) => handleGet(data as unknown as RequestMessage))
-  DeskThing.on('set', (data) => handleSet(data as unknown as RequestMessage))
-  DeskThing.on(DESKTHING_EVENTS.SETTINGS, async (data) => {
-    const payload = (data as { payload?: AppSettings }).payload
-    if (payload) await settings.handleSettingsUpdate(payload)
-  })
-
-  let lastTick = Date.now()
-  cancelTicker = DeskThing.setInterval(async () => {
-    const interval = settings.getRefreshInterval() * 60_000
-    if (Date.now() - lastTick >= interval) {
-      lastTick = Date.now()
-      service.refresh()
+    } catch (error) {
+      console.error('[ForgeDeck] tick failed:', error)
     }
-    detectContext()
-    pushContext()
     return false
   }, 30_000)
+}
+
+/**
+ * Slow part of startup. Runs after the listeners are registered and never
+ * rejects: a flaky DeskThing channel must not kill the app process.
+ */
+const initialize = async (): Promise<void> => {
+  try {
+    await store.load()
+  } catch (error) {
+    console.error('[ForgeDeck] could not load saved data:', error)
+  }
+  try {
+    await settings.init()
+  } catch (error) {
+    console.error('[ForgeDeck] could not load settings:', error)
+  }
+
+  // Drop the per-account delete toggles from older versions; deletion now
+  // lives in the "Manage accounts" settings block.
+  try {
+    const stale = store.getProfiles().map((profile) => profileSettingId(profile.id, 'delete'))
+    if (stale.length > 0) await DeskThing.deleteSettings(stale)
+  } catch (error) {
+    console.warn('[ForgeDeck] could not clean up old delete settings:', error)
+  }
+
+  try {
+    await store.setSecretMode(settings.getSecretMode())
+  } catch (error) {
+    console.error('[ForgeDeck] could not apply secret storage mode:', error)
+  }
+
+  service.setTtlMinutes(settings.getRefreshInterval())
+  try {
+    await settings.syncProfileSettings(store.getProfiles())
+  } catch (error) {
+    console.error('[ForgeDeck] could not sync settings:', error)
+  }
+
+  detectContext()
+}
+
+const start = async (): Promise<void> => {
+  console.log('[ForgeDeck] Starting')
+  try {
+    settings = new SettingsManager(store, {
+      onProfilesChanged: () => {
+        void settings
+          .syncProfileSettings(store.getProfiles())
+          .catch((error) => console.error('[ForgeDeck] profile settings sync failed:', error))
+        pushProfiles()
+      },
+      onGlobalsChanged: () => {
+        service.setTtlMinutes(settings.getRefreshInterval())
+        detectContext()
+        pushContext()
+      },
+    })
+    registerListeners()
+    startTicker()
+    void initialize()
+  } catch (error) {
+    console.error('[ForgeDeck] start failed:', error)
+  }
 }
 
 const stop = async (): Promise<void> => {

@@ -34,7 +34,6 @@ vi.mock('@deskthing/server', () => ({
 
 import { ProfileStore } from '../store'
 import { SettingsManager } from '../settings'
-import { profileSettingId } from '../constants'
 
 const makeManager = async (): Promise<{
   store: ProfileStore
@@ -127,7 +126,7 @@ describe('SettingsManager', () => {
     expect(mockState.setSettingsCalls.some((call) => call.defaultProfile?.value === '')).toBe(true)
   })
 
-  it('deletes an account from the settings toggle', async () => {
+  it('deletes the selected account from the manage-accounts block', async () => {
     const { store, manager, onProfilesChanged } = await makeManager()
     const profile = await store.upsertProfile({
       label: 'Old account',
@@ -138,9 +137,9 @@ describe('SettingsManager', () => {
     })
     await store.setToken(profile.id, 'secret')
 
-    const deleteId = profileSettingId(profile.id, 'delete')
     await manager.handleSettingsUpdate({
-      [deleteId]: setting(SETTING_TYPES.BOOLEAN, true, deleteId),
+      manageAccount: setting(SETTING_TYPES.SELECT, profile.id, 'manageAccount'),
+      manageDelete: setting(SETTING_TYPES.BOOLEAN, true, 'manageDelete'),
     } as unknown as AppSettings)
 
     expect(store.getProfiles()).toHaveLength(0)
