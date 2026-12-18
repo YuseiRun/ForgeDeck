@@ -51,6 +51,7 @@ export class SettingsManager {
   private manageOptionsSignature = ''
   private manageDeletePending = false
   private lastSavedTokens: Record<string, string> = {}
+  private settingsLoaded = false
 
   constructor(private store: ProfileStore, callbacks: SettingsCallbacks) {
     this.callbacks = callbacks
@@ -227,6 +228,13 @@ export class SettingsManager {
         type: SETTING_TYPES.BOOLEAN,
         value: true,
       },
+      [SETTING_IDS.paused]: {
+        id: SETTING_IDS.paused,
+        label: 'Pause background work',
+        description: 'Stops automatic refresh and current-project detection. Manual refresh still works.',
+        type: SETTING_TYPES.BOOLEAN,
+        value: false,
+      },
     })
 
     let settings = await DeskThing.getSettings()
@@ -251,6 +259,7 @@ export class SettingsManager {
       SETTING_IDS.allProfilesSecondaryColor,
       SETTING_IDS.uiZoom,
       SETTING_IDS.hideTabLabels,
+      SETTING_IDS.paused,
     ]) {
       const setting = settings[id]
       if (setting) this.globals[id] = setting.value
@@ -269,6 +278,25 @@ export class SettingsManager {
   isProjectDetectionEnabled(): boolean {
     const value = this.globals[SETTING_IDS.projectDetection]
     return value === undefined ? true : Boolean(value)
+  }
+
+  isPaused(): boolean {
+    return Boolean(this.globals[SETTING_IDS.paused])
+  }
+
+  /** Pause/resume background work from inside the app. */
+  async setPaused(paused: boolean): Promise<void> {
+    if (!(await this.ensureSettingsLoaded())) return
+    this.globals[SETTING_IDS.paused] = paused
+    await DeskThing.setSettings({
+      [SETTING_IDS.paused]: {
+        id: SETTING_IDS.paused,
+        label: 'Pause background work',
+        description: 'Stops automatic refresh and current-project detection. Manual refresh still works.',
+        type: SETTING_TYPES.BOOLEAN,
+        value: paused,
+      },
+    })
   }
 
   getProjectRoot(): string | undefined {
@@ -300,11 +328,13 @@ export class SettingsManager {
       uiZoom: Number(this.globals[SETTING_IDS.uiZoom]) || 100,
       hideTabLabels:
         this.globals[SETTING_IDS.hideTabLabels] === undefined ? true : Boolean(this.globals[SETTING_IDS.hideTabLabels]),
+      paused: this.isPaused(),
     }
   }
 
   /** Change the zoom from inside the app (mirrors the DeskThing range setting). */
   async setZoom(value: number): Promise<void> {
+    if (!(await this.ensureSettingsLoaded())) return
     const zoom = Math.min(160, Math.max(75, Math.round(value)))
     this.globals[SETTING_IDS.uiZoom] = zoom
     await DeskThing.setSettings({
@@ -382,7 +412,26 @@ export class SettingsManager {
     return owner ? `⚠ Also used by "${owner.label}" - colors should be unique per account.` : undefined
   }
 
+  /**
+   * Settings can be unavailable right after install/restart. Writing a partial
+   * object in that state would overwrite the settings on the server, so only
+   * ever write after a successful read.
+   */
+  private async ensureSettingsLoaded(): Promise<boolean> {
+    if (this.settingsLoaded) return true
+    const settings = await DeskThing.getSettings()
+    if (!settings) return false
+    this.currentSettings = settings
+    this.captureGlobals(settings)
+    this.settingsLoaded = true
+    return true
+  }
+
   async syncProfileSettings(profiles: ForgeProfile[]): Promise<void> {
+    if (!(await this.ensureSettingsLoaded())) {
+      console.warn('[ForgeDeck] settings not available yet; skipping settings sync')
+      return
+    }
     const settings: AppSettings = {}
     for (const profile of profiles) {
       const base = { source: profile.id }
@@ -466,6 +515,18 @@ export class SettingsManager {
       { label: '(no account)', value: '' },
       ...profiles.map((profile) => ({ label: `${profile.label} (${profile.serverUrl})`, value: profile.id })),
     ]
+    if (!this.currentSettings[SETTING_IDS.manageAccount]) {
+      await DeskThing.setSettings({
+        [SETTING_IDS.manageAccount]: {
+          id: SETTING_IDS.manageAccount,
+          label: 'Manage accounts: account',
+          description: 'Select an existing account to remove.',
+          type: SETTING_TYPES.SELECT,
+          value: profiles[0]?.id ?? '',
+          options: manageOptions,
+        },
+      })
+    }
     const manageSignature = manageOptions.map((option) => `${option.value}|${option.label}`).join('~')
     if (manageSignature !== this.manageOptionsSignature) {
       this.manageOptionsSignature = manageSignature
@@ -577,10 +638,22 @@ export class SettingsManager {
     const profileId = String(settings[SETTING_IDS.manageAccount]?.value ?? '')
     if (profileId) {
       await this.store.removeProfile(profileId)
-      await this.removeProfileSettings(profileId)
-      await this.clearDefaultProfile(profileId)
+      try {
+        await this.removeProfileSettings(profileId)
+      } catch (error) {
+        console.warn('[ForgeDeck] could not remove profile settings:', error)
+      }
+      try {
+        await this.clearDefaultProfile(profileId)
+      } catch (error) {
+        console.warn('[ForgeDeck] could not clear default profile:', error)
+      }
     }
-    await this.resetManageSlot()
+    try {
+      await this.resetManageSlot()
+    } catch (error) {
+      console.warn('[ForgeDeck] could not reset manage slot:', error)
+    }
     return Boolean(profileId)
   }
 
@@ -610,6 +683,7 @@ export class SettingsManager {
 
   async handleSettingsUpdate(settings: AppSettings): Promise<void> {
     this.currentSettings = settings
+    this.settingsLoaded = true
     this.captureGlobals(settings)
     let profilesChanged = false
 

@@ -67,6 +67,8 @@ export interface AppState {
   loading: Record<string, boolean>
   /** UI scale in percent, adjustable in the app and in DeskThing settings. */
   zoom: number
+  /** Background refresh and project detection are stopped. */
+  paused: boolean
   toast: { text: string; tone: 'info' | 'error' | 'success' } | null
 }
 
@@ -84,6 +86,7 @@ const defaultPreferences: AppPreferences = {
   allSecondaryColor: '#ffffff',
   uiZoom: 100,
   hideTabLabels: true,
+  paused: false,
 }
 
 const initialState: AppState = {
@@ -108,6 +111,7 @@ const initialState: AppState = {
   errors: [],
   loading: {},
   zoom: 100,
+  paused: false,
   toast: null,
 }
 
@@ -399,6 +403,11 @@ const setZoom = (value: number): void => {
   void request('set', 'settings:zoom', { zoom }).catch((error: unknown) => toast(messageOf(error), 'error'))
 }
 
+const setPaused = (paused: boolean): void => {
+  setState({ paused })
+  void request('set', 'settings:pause', { paused }).catch((error: unknown) => toast(messageOf(error), 'error'))
+}
+
 /* ------------------------------------------------------------------ */
 /* Account + item actions                                              */
 /* ------------------------------------------------------------------ */
@@ -619,6 +628,7 @@ const init = async (): Promise<void> => {
       profiles: bootstrap.profiles,
       preferences,
       zoom: preferences.uiZoom || 100,
+      paused: Boolean(preferences.paused),
       context: bootstrap.context,
       secretMode: bootstrap.secretInfo.mode,
       keyringAvailable: bootstrap.secretInfo.keyringAvailable,
@@ -661,6 +671,7 @@ export const appActions = {
   editAccount,
   openSettings,
   setZoom,
+  setPaused,
   refresh,
   moveAccount,
   saveAccount,

@@ -3,7 +3,7 @@ import type { AppPreferences, TabId } from '../../shared/types'
 import { request } from '../lib/deskthing'
 import { appActions, canGoForward, currentView, profileFor, useAppState } from '../stores/appStore'
 import { withAlpha } from '../utils/format'
-import { Avatar, Button, Icon, IconButton, Spinner } from './ui'
+import { Avatar, Button, Icon, IconButton, Pill, Spinner } from './ui'
 
 const TAB_TITLES: Record<TabId, string> = {
   home: 'ForgeDeck',
@@ -224,6 +224,11 @@ export const TopBar = (): React.ReactElement => {
       )}
       <TabButtons />
       <div className="mx-0.5 h-7 w-px shrink-0 bg-[#1e2733]" />
+      {state.paused && (
+        <Pill color="#eab308">
+          <Icon name="pause" size={11} /> paused
+        </Pill>
+      )}
       <IconButton icon="refresh" label="Refresh" onClick={() => void appActions.refresh()} />
       <ProfileMenu />
     </header>
@@ -309,6 +314,18 @@ export const SettingsView = (): React.ReactElement => {
         <p className="mt-1 text-[14px] leading-snug text-slate-500">
           Managed in the DeskThing app on your computer. Accounts, colors and tokens can be edited there too.
         </p>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-[#1a222c] bg-[#0e1319] px-3 py-2.5">
+        <div>
+          <p className="text-[15px] font-semibold text-slate-100">Background work</p>
+          <p className="text-[12px] text-slate-500">
+            {state.paused ? 'Paused: no auto refresh or project detection.' : 'Running: auto refresh and project detection.'}
+          </p>
+        </div>
+        <Button variant={state.paused ? 'success' : 'secondary'} onClick={() => appActions.setPaused(!state.paused)}>
+          <Icon name={state.paused ? 'play' : 'pause'} size={15} /> {state.paused ? 'Resume' : 'Pause'}
+        </Button>
       </div>
 
       <div className="flex items-center justify-between gap-2 rounded-xl border border-[#1a222c] bg-[#0e1319] px-3 py-2.5">

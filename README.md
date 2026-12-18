@@ -102,6 +102,12 @@ Use the least access you need. Each provider has a guide with the exact minimum 
 
 Tokens are only ever kept on the DeskThing server. API calls happen server-side.
 
+### Profile pictures
+
+Profile pictures are initialized on application start. If you need your profile picture updated, restart the app.
+The picture is copied into the app's saved data, so it keeps working when the forge is offline or the account's
+image changes later. The uploaded picture in the settings is used only for the All Profiles view.
+
 ## Settings
 
 Managed in the DeskThing app (the app's Settings screen shows the current values):

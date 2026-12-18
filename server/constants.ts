@@ -16,6 +16,7 @@ export const SETTING_IDS = {
   allProfilesSecondaryColor: 'allProfilesSecondaryColor',
   uiZoom: 'uiZoom',
   hideTabLabels: 'hideTabLabels',
+  paused: 'paused',
   // "Add account" slot: fill these in deskthing.app to create a profile there.
   addProvider: 'newAccountProvider',
   addLabel: 'newAccountLabel',

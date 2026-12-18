@@ -121,6 +121,13 @@ const ICON_PATHS: Record<string, React.ReactNode> = {
     </>
   ),
   pipeline: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
+  pause: (
+    <>
+      <path d="M8 5v14" />
+      <path d="M16 5v14" />
+    </>
+  ),
+  play: <path d="M6 3l14 9-14 9V3z" />,
   branch: (
     <>
       <circle cx="6" cy="6" r="2.2" />

@@ -235,6 +235,7 @@ export type SetRequest =
   | 'repo:star'
   | 'open:url'
   | 'settings:zoom'
+  | 'settings:pause'
   | 'refresh'
 
 export type RequestName = GetRequest | SetRequest
@@ -280,6 +281,8 @@ export interface AppPreferences {
   uiZoom: number
   /** Hide the text under the top bar tab icons. */
   hideTabLabels: boolean
+  /** Stop background refresh and project detection. */
+  paused: boolean
 }
 
 export interface AppBootstrap {

@@ -238,6 +238,11 @@ const handleSet = async (message: RequestMessage): Promise<void> => {
         respond(requestId, true)
         break
       }
+      case 'settings:pause': {
+        await settings.setPaused(Boolean(payload.paused))
+        respond(requestId, true)
+        break
+      }
       case 'open:url':
         DeskThing.openUrl(String(payload.url))
         respond(requestId, true)
@@ -281,6 +286,7 @@ const startTicker = (): void => {
   if (cancelTicker) return
   cancelTicker = DeskThing.setInterval(async () => {
     try {
+      if (settings.isPaused()) return false
       const interval = settings.getRefreshInterval() * 60_000
       if (Date.now() - tickerLastRun >= interval) {
         tickerLastRun = Date.now()
@@ -334,6 +340,25 @@ const initialize = async (): Promise<void> => {
   }
 
   detectContext()
+  void syncProfileAvatars()
+  console.log('[ForgeDeck] Initialized')
+}
+
+/**
+ * Profile pictures are fetched once at application start and stored with the
+ * account, so the UI does not depend on a live forge call.
+ */
+const syncProfileAvatars = async (): Promise<void> => {
+  const profiles = store.getProfiles().filter((profile) => profile.enabled)
+  for (const profile of profiles) {
+    try {
+      service.refresh([profile.id])
+      await service.getProfileInfo(profile.id)
+    } catch (error) {
+      console.warn(`[ForgeDeck] could not refresh profile picture for ${profile.label}:`, error)
+    }
+  }
+  if (profiles.length > 0) pushProfiles()
 }
 
 const start = async (): Promise<void> => {
