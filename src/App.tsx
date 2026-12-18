@@ -7,6 +7,7 @@ import { ProfileGrid } from './components/grid'
 import { InboxView, NotificationDetailView } from './components/lists'
 import { SettingsView, Toast, TopBar } from './components/shell'
 import { appActions, currentView, useAppState, type View } from './stores/appStore'
+import { resolveSwipe } from './utils/gestures'
 
 const RootContent = ({ tab }: { tab: TabId }): React.ReactElement => {
   switch (tab) {
@@ -38,7 +39,6 @@ const ViewContent = ({ view }: { view: View }): React.ReactElement => {
   }
 }
 
-const SWIPE_THRESHOLD = 70
 
 const App: React.FC = () => {
   const state = useAppState()
@@ -57,17 +57,15 @@ const App: React.FC = () => {
     touchStart.current = { x: touch.clientX, y: touch.clientY }
   }
 
-  /** Swipe right to go back, swipe left to go forward. */
+  /** Swipe right to go back, swipe left to go forward. Edge swipes are extra forgiving. */
   const handleTouchEnd = (event: React.TouchEvent): void => {
     const start = touchStart.current
     touchStart.current = null
     if (!start) return
     const touch = event.changedTouches[0]
-    const dx = touch.clientX - start.x
-    const dy = touch.clientY - start.y
-    if (Math.abs(dx) < SWIPE_THRESHOLD || Math.abs(dx) < Math.abs(dy) * 1.5) return
-    if (dx > 0) appActions.back()
-    else appActions.forward()
+    const action = resolveSwipe(start, { x: touch.clientX, y: touch.clientY }, window.innerWidth)
+    if (action === 'back') appActions.back()
+    else if (action === 'forward') appActions.forward()
   }
 
   const view = currentView(state)
