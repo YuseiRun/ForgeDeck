@@ -33,8 +33,8 @@ describe('parseRemoteUrl', () => {
   })
 
   it('parses ssh URLs with ports and subpaths', () => {
-    expect(parseRemoteUrl('ssh://git@192.168.1.XX:2222/git/team/project.git')).toEqual({
-      host: '192.168.1.XX:2222',
+    expect(parseRemoteUrl('ssh://git@192.168.1.xx:2222/git/team/project.git')).toEqual({
+      host: '192.168.1.xx:2222',
       owner: 'team',
       repo: 'project',
     })

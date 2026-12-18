@@ -1,7 +1,7 @@
 {
   "name": "forgedeck",
   "private": true,
-  "version": "0.4.14",
+  "version": "0.4.15",
   "description": "Multi-forge Git viewer for DeskThing: GitHub, Codeberg and Forgejo in one place",
   "type": "module",
   "main": "dist/index.js",
