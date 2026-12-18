@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import type { ProfileDraft, ProviderKind } from '../../shared/types'
+import type { ForgeProfile, ProfileDraft, ProviderKind } from '../../shared/types'
 import { PROVIDER_KINDS } from '../../shared/types'
 import { COLOR_PALETTE, PROVIDER_META, TEXT_COLOR_PALETTE } from '../../shared/meta'
 import { appActions, profileFor, useAppState, type View } from '../stores/appStore'
@@ -48,9 +48,50 @@ const primaryCounts = (profiles: { primaryColor: string }[]): Map<string, number
   return counts
 }
 
+const ConfirmDelete = ({
+  profile,
+  onCancel,
+  onConfirm,
+}: {
+  profile: ForgeProfile
+  onCancel: () => void
+  onConfirm: () => void
+}): React.ReactElement => (
+  <div className="fixed inset-0 z-50 flex flex-col bg-[#0b0f14] p-4">
+    <div className="flex h-12 shrink-0 items-center gap-2">
+      <IconButton icon="back" label="Cancel" onClick={onCancel} />
+      <span className="text-[18px] font-semibold text-slate-100">Delete account</span>
+    </div>
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+      <span
+        className="flex h-20 w-20 items-center justify-center rounded-full"
+        style={{ backgroundColor: withAlpha(profile.primaryColor, 0.2), color: profile.primaryColor }}
+      >
+        <Icon name="trash" size={36} />
+      </span>
+      <p className="max-w-[560px] text-[26px] font-bold leading-tight text-slate-100">
+        Do you want to delete “{profile.label}”?
+      </p>
+      <p className="text-[16px] font-medium text-slate-400">{profile.serverUrl}</p>
+      <p className="max-w-[520px] text-[14px] leading-snug text-slate-500">
+        The account, its stored token and its settings will be removed. This cannot be undone.
+      </p>
+    </div>
+    <div className="flex shrink-0 gap-2">
+      <Button variant="secondary" className="flex-1" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button variant="danger" className="flex-1" onClick={onConfirm}>
+        <Icon name="trash" size={16} /> Delete
+      </Button>
+    </div>
+  </div>
+)
+
 export const AccountManager = (): React.ReactElement => {
   const state = useAppState()
   const counts = primaryCounts(state.profiles)
+  const [pendingDelete, setPendingDelete] = useState<ForgeProfile | null>(null)
 
   return (
     <div className="space-y-2 p-2">
@@ -106,6 +147,7 @@ export const AccountManager = (): React.ReactElement => {
                 onClick={() => void appActions.moveAccount(profile.id, 1)}
               />
               <IconButton icon="gear" label="Edit" onClick={() => appActions.editAccount(profile.id)} />
+              <IconButton icon="trash" label="Delete" className="text-rose-300" onClick={() => setPendingDelete(profile)} />
             </div>
           </div>
         )
@@ -116,6 +158,18 @@ export const AccountManager = (): React.ReactElement => {
       <Button variant="primary" className="w-full" onClick={() => appActions.editAccount()}>
         <Icon name="plus" size={16} /> Add account
       </Button>
+
+      {pendingDelete && (
+        <ConfirmDelete
+          profile={pendingDelete}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => {
+            const id = pendingDelete.id
+            setPendingDelete(null)
+            void appActions.deleteAccount(id)
+          }}
+        />
+      )}
 
       <div className="rounded-xl border border-[#1a222c] bg-[#0e1319] p-3 text-[13px] leading-relaxed text-slate-500">
         Token storage:{' '}
@@ -152,7 +206,7 @@ export const AccountEditor = ({ view }: { view: Extract<View, { kind: 'editor' }
   const [advanced, setAdvanced] = useState(false)
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [saving, setSaving] = useState(false)
 
   const duplicate = state.profiles.find(
@@ -365,19 +419,20 @@ export const AccountEditor = ({ view }: { view: Extract<View, { kind: 'editor' }
       </div>
 
       {existing && (
-        <Button
-          variant="danger"
-          className="w-full"
-          onClick={() => {
-            if (!confirmDelete) {
-              setConfirmDelete(true)
-              return
-            }
+        <Button variant="danger" className="w-full" onClick={() => setConfirmingDelete(true)}>
+          <Icon name="trash" size={15} /> Remove account
+        </Button>
+      )}
+
+      {confirmingDelete && existing && (
+        <ConfirmDelete
+          profile={existing}
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={() => {
+            setConfirmingDelete(false)
             void appActions.deleteAccount(existing.id)
           }}
-        >
-          <Icon name="trash" size={15} /> {confirmDelete ? 'Tap again to remove this account' : 'Remove account'}
-        </Button>
+        />
       )}
     </div>
   )

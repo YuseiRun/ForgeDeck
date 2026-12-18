@@ -34,6 +34,7 @@ vi.mock('@deskthing/server', () => ({
 
 import { ProfileStore } from '../store'
 import { SettingsManager } from '../settings'
+import { profileSettingId } from '../constants'
 
 const makeManager = async (): Promise<{
   store: ProfileStore
@@ -124,6 +125,27 @@ describe('SettingsManager', () => {
     } as unknown as AppSettings)
     await manager.clearDefaultProfile('p1')
     expect(mockState.setSettingsCalls.some((call) => call.defaultProfile?.value === '')).toBe(true)
+  })
+
+  it('deletes an account from the settings toggle', async () => {
+    const { store, manager, onProfilesChanged } = await makeManager()
+    const profile = await store.upsertProfile({
+      label: 'Old account',
+      provider: 'github',
+      serverUrl: 'https://github.com',
+      primaryColor: '#111111',
+      secondaryColor: '#ffffff',
+    })
+    await store.setToken(profile.id, 'secret')
+
+    const deleteId = profileSettingId(profile.id, 'delete')
+    await manager.handleSettingsUpdate({
+      [deleteId]: setting(SETTING_TYPES.BOOLEAN, true, deleteId),
+    } as unknown as AppSettings)
+
+    expect(store.getProfiles()).toHaveLength(0)
+    await expect(store.getToken(profile.id)).resolves.toBeUndefined()
+    expect(onProfilesChanged).toHaveBeenCalled()
   })
 
   it('warns about duplicate primary colors and picks unused defaults', async () => {

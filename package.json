@@ -1,7 +1,7 @@
 {
   "name": "forgedeck",
   "private": true,
-  "version": "0.3.8",
+  "version": "0.3.9",
   "description": "Multi-forge Git viewer for DeskThing: GitHub, Codeberg and Forgejo in one place",
   "type": "module",
   "main": "dist/index.js",
@@ -10,6 +10,7 @@
     "dev": "npx @deskthing/cli dev --vite",
     "build": "npx @deskthing/cli package",
     "lint": "eslint .",
+    "hooks": "git config core.hooksPath .githooks",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.server.json --noEmit",
     "test": "vitest run",
     "preview": "vite preview"

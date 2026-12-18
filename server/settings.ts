@@ -34,6 +34,8 @@ const fieldLabel = (field: string): string => {
       return 'Enabled'
     case 'insecureTls':
       return 'Allow self-signed HTTPS'
+    case 'delete':
+      return 'Delete this account'
     default:
       return field
   }
@@ -425,6 +427,14 @@ export class SettingsManager {
         type: SETTING_TYPES.BOOLEAN,
         value: profile.insecureTls,
       }
+      settings[profileSettingId(profile.id, 'delete')] = {
+        ...base,
+        id: profileSettingId(profile.id, 'delete'),
+        label: `${profile.label}: Delete this account`,
+        description: 'Turn on to remove this account, its token and its settings. This cannot be undone.',
+        type: SETTING_TYPES.BOOLEAN,
+        value: false,
+      }
     }
     await DeskThing.setSettings(settings)
 
@@ -537,6 +547,16 @@ export class SettingsManager {
         if (typeof value === 'string' && value.trim()) {
           await this.store.setToken(profileId, value.trim())
           await DeskThing.setSettings({ [id]: { ...setting, value: '' } })
+        }
+        continue
+      }
+
+      if (field === 'delete') {
+        if (value === true) {
+          await this.store.removeProfile(profileId)
+          await this.removeProfileSettings(profileId)
+          await this.clearDefaultProfile(profileId)
+          profilesChanged = true
         }
         continue
       }

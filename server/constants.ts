@@ -46,5 +46,6 @@ export const PROFILE_SETTING_FIELDS = [
   'secondaryColor',
   'enabled',
   'insecureTls',
+  'delete',
 ] as const
 export type ProfileSettingField = (typeof PROFILE_SETTING_FIELDS)[number]

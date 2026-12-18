@@ -91,13 +91,14 @@ Fields:
 
 ### Token scopes
 
-- **GitHub** (classic): `repo`, `notifications`, `read:user`; (fine-grained): repository
-  contents/metadata read, issues read/write, pull requests read/write, actions read,
-  notifications read.
-- **Forgejo / Codeberg**: repository read (and write for issue actions), issue read/write,
-  notification read, Actions read if you want pipeline runs.
-- **GitLab**: `read_api` for viewing, or `api` if you want comment/close/star actions and
-  merge request notes (to-dos drive the notification inbox).
+Use the least access you need. Each provider has a guide with the exact minimum scopes:
+
+| Forge | Minimum (view only) | With actions | Guide |
+|---|---|---|---|
+| GitHub | fine-grained: Metadata + Contents + Issues + Pull requests + Actions read, Notifications read; classic: `repo`, `notifications`, `read:user` | add Issues/PR write | [docs/github-access.md](docs/github-access.md) |
+| Codeberg | `user` read, `repository` read, `issue` read, `notification` read | add `issue` write, `notification` write | [docs/codeberg-access.md](docs/codeberg-access.md) |
+| Forgejo | `user` read, `repository` read, `issue` read, `notification` read | add `issue` write, `notification` write | [docs/forgejo-access.md](docs/forgejo-access.md) |
+| GitLab | `read_api` | `api` | [docs/gitlab-access.md](docs/gitlab-access.md) |
 
 Tokens are only ever kept on the DeskThing server. API calls happen server-side.
 
