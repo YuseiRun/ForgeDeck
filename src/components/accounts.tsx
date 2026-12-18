@@ -106,7 +106,7 @@ export const AccountManager = (): React.ReactElement => {
         return (
           <div
             key={profile.id}
-            className="flex items-center gap-2.5 rounded-xl border border-[#1a222c] bg-[#0e1319] p-2.5"
+            className="flex items-center gap-2.5 rounded-xl border border-[#1a222c] bg-[#0e1319] p-2.5 pr-5"
             style={{ borderLeft: `4px solid ${profile.primaryColor}` }}
           >
             <Avatar
@@ -131,7 +131,7 @@ export const AccountManager = (): React.ReactElement => {
                 </p>
               )}
             </button>
-            <div className="flex shrink-0 items-center">
+            <div className="flex shrink-0 items-center gap-1">
               <IconButton
                 icon="chevron"
                 label="Move up"
@@ -147,7 +147,17 @@ export const AccountManager = (): React.ReactElement => {
                 onClick={() => void appActions.moveAccount(profile.id, 1)}
               />
               <IconButton icon="gear" label="Edit" onClick={() => appActions.editAccount(profile.id)} />
-              <IconButton icon="trash" label="Delete" className="text-rose-300" onClick={() => setPendingDelete(profile)} />
+            </div>
+            <div className="mx-1 h-8 w-px shrink-0 bg-[#243040]" />
+            <div className="flex shrink-0 items-center">
+              <IconButton
+                icon="trash"
+                label="Delete"
+                className="text-rose-300"
+                onClick={() => setPendingDelete(profile)}
+              />
+              {/* Keep the trash away from the physical right edge of the Car Thing. */}
+              <div className="h-10 w-12 shrink-0" aria-hidden="true" />
             </div>
           </div>
         )
