@@ -5,6 +5,47 @@ import { relativeTime, withAlpha } from '../utils/format'
 import { ErrorBanner } from './shell'
 import { Button, EmptyState, Icon, Skeleton } from './ui'
 
+type CiStatus = 'success' | 'failure'
+
+/** Works for notifications saved before ciStatus existed too. */
+const ciStatusOf = (notification: NotificationItem): CiStatus | undefined =>
+  notification.ciStatus ??
+  (notification.title.startsWith('Pipeline failed')
+    ? 'failure'
+    : notification.title.startsWith('Pipeline passed')
+      ? 'success'
+      : undefined)
+
+const CiMarker = ({ status, size = 9 }: { status: CiStatus; size?: number }): React.ReactElement => (
+  <span
+    className="flex shrink-0 items-center justify-center rounded-full bg-white"
+    style={{ width: size === 9 ? 36 : 30, height: size === 9 ? 36 : 30 }}
+  >
+    {status === 'failure' ? (
+      <Icon name="x" size={20} className="text-red-600" />
+    ) : (
+      <Icon name="check" size={20} className="text-green-600" />
+    )}
+  </span>
+)
+
+const CiTitle = ({ status, title }: { status: CiStatus; title: string }): React.ReactElement => {
+  const [head, ...tail] = title.split(':')
+  const rest = tail.join(':').trim()
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span
+        className={`shrink-0 rounded px-1.5 py-0.5 text-[12px] font-bold uppercase text-white ${
+          status === 'failure' ? 'bg-red-600' : 'bg-green-600'
+        }`}
+      >
+        {head}
+      </span>
+      {rest && <span className="min-w-0 truncate">{rest}</span>}
+    </span>
+  )
+}
+
 export const InboxView = (): React.ReactElement => {
   const state = useAppState()
   const [unreadOnly, setUnreadOnly] = useState(false)
@@ -38,6 +79,7 @@ export const InboxView = (): React.ReactElement => {
             const profile = profileFor(state.profiles, notification.profileId)
             const primary = profile?.primaryColor ?? state.preferences.allPrimaryColor
             const secondary = profile?.secondaryColor ?? state.preferences.allSecondaryColor
+            const ciStatus = ciStatusOf(notification)
             return (
               <div
                 key={`${notification.profileId}:${notification.id}`}
@@ -45,14 +87,22 @@ export const InboxView = (): React.ReactElement => {
                 className="flex w-full items-start gap-2.5 rounded-xl border p-2.5 text-left active:opacity-90"
                 style={{ backgroundColor: primary, color: secondary, borderColor: withAlpha(secondary, 0.18) }}
               >
-                <span
-                  className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: secondary, opacity: notification.unread ? 1 : 0.25 }}
-                />
+                {ciStatus ? (
+                  <CiMarker status={ciStatus} />
+                ) : (
+                  <span
+                    className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: secondary, opacity: notification.unread ? 1 : 0.25 }}
+                  />
+                )}
                 <div className="min-w-0 flex-1">
-                  <p className={`truncate text-[17px] leading-snug ${notification.unread ? 'font-semibold' : 'opacity-75'}`}>
-                    {notification.title}
-                  </p>
+                  {ciStatus ? (
+                    <CiTitle status={ciStatus} title={notification.title} />
+                  ) : (
+                    <p className={`truncate text-[17px] leading-snug ${notification.unread ? 'font-semibold' : 'opacity-75'}`}>
+                      {notification.title}
+                    </p>
+                  )}
                   <p className="truncate text-[13px] opacity-75">
                     {notification.repoFullName ?? profile?.label ?? 'Forge'} ·{' '}
                     {notification.reason ?? notification.type ?? 'update'} · {relativeTime(notification.updatedAt)}
@@ -87,6 +137,7 @@ export const NotificationDetailView = ({
   const primary = profile?.primaryColor ?? state.preferences.allPrimaryColor
   const secondary = profile?.secondaryColor ?? state.preferences.allSecondaryColor
   const repo = state.repos.find((entry) => entry.fullName.toLowerCase() === live.repoFullName?.toLowerCase())
+  const ciStatus = ciStatusOf(live)
 
   const rows: Array<[string, string]> = [
     ['Account', profile?.label ?? 'Unknown account'],
@@ -103,8 +154,17 @@ export const NotificationDetailView = ({
         <p className="text-[13px] font-semibold uppercase tracking-wide opacity-75">
           {live.type ?? 'notification'} · {live.reason ?? 'update'}
         </p>
-        <p className="mt-0.5 text-[22px] font-bold leading-snug">{live.title}</p>
-        <p className="mt-0.5 text-[14px] opacity-80">
+        <div className="mt-1 flex items-center gap-2">
+          {ciStatus && <CiMarker status={ciStatus} />}
+          <div className="min-w-0">
+            {ciStatus ? (
+              <CiTitle status={ciStatus} title={live.title} />
+            ) : (
+              <p className="text-[22px] font-bold leading-snug">{live.title}</p>
+            )}
+          </div>
+        </div>
+        <p className="mt-1 text-[14px] opacity-80">
           {live.repoFullName ?? profile?.label} · {relativeTime(live.updatedAt)}
         </p>
       </div>

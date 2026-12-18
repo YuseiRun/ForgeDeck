@@ -178,6 +178,8 @@ export interface NotificationItem {
   updatedAt: string
   webUrl?: string
   type?: 'issue' | 'pull' | 'commit' | 'discussion' | 'release' | 'other'
+  /** Set for pipeline notifications so the UI can color them. */
+  ciStatus?: 'success' | 'failure'
 }
 
 /** Result of the "what project am I in" detector. */

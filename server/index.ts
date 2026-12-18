@@ -334,6 +334,7 @@ const checkPipelineResults = async (): Promise<void> => {
             updatedAt: stamp,
             webUrl: run.webUrl,
             type: 'other',
+            ciStatus: run.status === 'success' ? 'success' : 'failure',
           })
         }
       } catch (error) {
