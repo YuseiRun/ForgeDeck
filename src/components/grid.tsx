@@ -100,6 +100,8 @@ export const ProfileGrid = (): React.ReactElement => {
                     size={52}
                     background={withAlpha(profile.secondaryColor, 0.18)}
                     color={profile.secondaryColor}
+                    ringPrimary={profile.primaryColor}
+                    ringSecondary={profile.secondaryColor}
                   />
                   <div className="min-w-0">
                     <p className="truncate text-[19px] font-bold leading-tight">{profile.label}</p>

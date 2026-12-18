@@ -50,7 +50,7 @@ const ProfileMenu = (): React.ReactElement => {
         className="relative mr-1 h-14 w-14 shrink-0 rounded-full"
       >
         {avatarUrl ? (
-          <Avatar url={avatarUrl} label={activeProfile?.username ?? activeProfile?.label ?? 'All'} size={56} background={primary} color={secondary} />
+          <Avatar url={avatarUrl} label={activeProfile?.username ?? activeProfile?.label ?? 'All'} size={56} background={primary} color={secondary} ringPrimary={primary} ringSecondary={secondary} />
         ) : (
           <span
             className="flex h-14 w-14 items-center justify-center rounded-full"
@@ -84,7 +84,7 @@ const ProfileMenu = (): React.ReactElement => {
 
           <div className="flex items-center gap-3 px-4 pb-2 pt-1">
             {avatarUrl ? (
-              <Avatar url={avatarUrl} label={activeProfile?.username ?? activeProfile?.label ?? 'All'} size={64} background={primary} color={secondary} />
+              <Avatar url={avatarUrl} label={activeProfile?.username ?? activeProfile?.label ?? 'All'} size={64} background={primary} color={secondary} ringPrimary={primary} ringSecondary={secondary} />
             ) : (
               <span className="flex h-16 w-16 items-center justify-center rounded-full" style={{ backgroundColor: withAlpha(secondary, 0.18) }}>
                 <Icon name={activeProfile ? 'user' : 'grid'} size={32} />

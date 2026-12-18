@@ -208,29 +208,28 @@ export const DashboardView = ({ view }: { view: DashboardView }): React.ReactEle
 
   return (
     <div className="flex h-full flex-col">
-      <div className="shrink-0 px-3 py-2.5" style={headerStyle}>
-        <div className="flex items-center gap-3">
-          <Avatar
-            url={avatarUrl}
-            label={title}
-            size={48}
-            background={withAlpha(secondary, 0.2)}
-            color={secondary}
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[22px] font-bold leading-tight">{title}</p>
-            <p className="truncate text-[14px] opacity-80">{subtitle}</p>
+      {isRepo && (
+        <div className="shrink-0 px-3 py-2.5" style={headerStyle}>
+          <div className="flex items-center gap-3">
+            <Avatar url={avatarUrl} label={title} size={48} background={withAlpha(secondary, 0.2)} color={secondary} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[19px] font-bold leading-tight">{title}</p>
+              <p className="truncate text-[12px] opacity-80">{subtitle}</p>
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5 text-[12px] font-medium">
+            <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: withAlpha(secondary, 0.16) }}>
+              {issues.length} issues
+            </span>
+            <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: withAlpha(secondary, 0.16) }}>
+              {plural(pulls.length, 'PR')}
+            </span>
+            <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: withAlpha(secondary, 0.16) }}>
+              {failing > 0 ? `${failing} failing` : pending > 0 ? `${pending} running` : 'CI green'}
+            </span>
           </div>
         </div>
-        <div className="mt-2 flex flex-wrap gap-1.5 text-[13px] font-medium">
-          {!isRepo && <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: withAlpha(secondary, 0.16) }}>{repos.length} repos</span>}
-          <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: withAlpha(secondary, 0.16) }}>{issues.length} issues</span>
-          <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: withAlpha(secondary, 0.16) }}>{plural(pulls.length, 'PR')}</span>
-          <span className="rounded-full px-2 py-0.5" style={{ backgroundColor: withAlpha(secondary, 0.16) }}>
-            {failing > 0 ? `${failing} failing` : pending > 0 ? `${pending} running` : 'CI green'}
-          </span>
-        </div>
-      </div>
+      )}
 
       <div className="flex shrink-0 gap-1 border-b border-[#161d25] bg-[#0b0f14] px-2 py-1.5">
         {tabs.map((entry) => (

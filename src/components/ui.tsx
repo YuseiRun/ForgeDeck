@@ -306,34 +306,60 @@ export const Avatar = ({
   size = 44,
   background = '#1e293b',
   color = '#e2e8f0',
+  ringPrimary,
+  ringSecondary,
 }: {
   url?: string
   label?: string
   size?: number
   background?: string
   color?: string
+  /** Outer ring color (account primary). */
+  ringPrimary?: string
+  /** Inner ring color (account secondary). */
+  ringSecondary?: string
 }): React.ReactElement => {
   const [failed, setFailed] = useState(false)
   useEffect(() => setFailed(false), [url])
-  if (url && !failed) {
-    return (
+
+  const inner =
+    url && !failed ? (
       <img
         src={url}
         alt=""
-        width={size}
-        height={size}
         onError={() => setFailed(true)}
-        className="shrink-0 rounded-full object-cover"
-        style={{ width: size, height: size, border: `2px solid ${color}33` }}
+        className="h-full w-full rounded-full object-cover"
       />
+    ) : (
+      <span
+        className="flex h-full w-full items-center justify-center rounded-full font-bold"
+        style={{ backgroundColor: background, color, fontSize: size * 0.3 }}
+      >
+        {initials(label)}
+      </span>
+    )
+
+  if (!ringPrimary) {
+    return (
+      <span className="shrink-0 overflow-hidden rounded-full" style={{ width: size, height: size }}>
+        {inner}
+      </span>
     )
   }
+
   return (
     <span
-      className="flex shrink-0 items-center justify-center rounded-full font-bold"
-      style={{ width: size, height: size, backgroundColor: background, color, fontSize: size * 0.34 }}
+      className="flex shrink-0 items-center justify-center rounded-full"
+      style={{ width: size, height: size, backgroundColor: ringPrimary }}
     >
-      {initials(label)}
+      <span
+        className="flex items-center justify-center rounded-full"
+        style={{ width: size - 6, height: size - 6, backgroundColor: ringSecondary ?? 'transparent' }}
+      >
+        <span className="overflow-hidden rounded-full" style={{ width: size - 10, height: size - 10 }}>
+          {inner}
+        </span>
+      </span>
     </span>
   )
 }
