@@ -202,14 +202,22 @@ export class ForgeService {
     const adapter = await this.adapterFor(profile)
     const result = await this.cached(profile, 'profile-info', () => adapter.getProfile())
     if (result.error) throw new Error(result.error.message)
-    if (result.value?.avatarUrl || result.value?.login) {
-      await this.store.patchProfile(profileId, {
-        avatarUrl: result.value.avatarUrl,
-        username: result.value.login,
-        displayName: result.value.name,
-      })
+    const info = result.value
+    if (info) {
+      const avatarUrl =
+        info.avatarUrl && !/^(https?:|data:)/i.test(info.avatarUrl)
+          ? new URL(info.avatarUrl, profile.serverUrl).toString()
+          : info.avatarUrl
+      if (avatarUrl || info.login) {
+        await this.store.patchProfile(profileId, {
+          avatarUrl,
+          username: info.login,
+          displayName: info.name,
+        })
+      }
+      return { ...info, avatarUrl }
     }
-    return result.value
+    return info
   }
 
   async testProfile(

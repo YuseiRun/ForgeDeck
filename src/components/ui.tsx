@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import type { ForgeLabel, ProviderKind } from '../../shared/types'
 import { initials } from '../utils/format'
 
@@ -314,6 +314,7 @@ export const Avatar = ({
   color?: string
 }): React.ReactElement => {
   const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [url])
   if (url && !failed) {
     return (
       <img

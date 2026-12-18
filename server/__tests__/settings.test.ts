@@ -10,6 +10,7 @@ const mockState = vi.hoisted(() => ({
   saved: {} as Record<string, unknown>,
   settings: {} as Record<string, any>,
   setSettingsCalls: [] as Array<Record<string, any>>,
+  saveSettingsCalls: [] as Array<Record<string, any>>,
 }))
 
 vi.mock('@deskthing/server', () => ({
@@ -24,6 +25,10 @@ vi.mock('@deskthing/server', () => ({
     getSettings: vi.fn(async () => mockState.settings),
     setSettings: vi.fn(async (settings: Record<string, any>) => {
       mockState.setSettingsCalls.push(settings)
+      Object.assign(mockState.settings, settings)
+    }),
+    saveSettings: vi.fn((settings: Record<string, any>) => {
+      mockState.saveSettingsCalls.push(settings)
       Object.assign(mockState.settings, settings)
     }),
     setSettingOptions: vi.fn(async () => undefined),
@@ -57,6 +62,7 @@ beforeEach(() => {
   mockState.saved = {}
   mockState.settings = {}
   mockState.setSettingsCalls = []
+  mockState.saveSettingsCalls = []
 })
 
 describe('SettingsManager', () => {
@@ -186,9 +192,9 @@ describe('SettingsManager', () => {
       secondaryColor: '#ffffff',
     })
 
-    mockState.setSettingsCalls = []
+    mockState.saveSettingsCalls = []
     await manager.syncProfileSettings(store.getProfiles())
-    const merged = Object.assign({}, ...mockState.setSettingsCalls) as Record<string, any>
+    const merged = Object.assign({}, ...mockState.saveSettingsCalls) as Record<string, any>
     const hints = Object.values(merged).filter((entry) => String(entry?.description ?? '').includes('Also used by'))
     expect(hints.length).toBeGreaterThan(0)
     expect(store.nextPrimaryColor()).not.toBe('#111111')

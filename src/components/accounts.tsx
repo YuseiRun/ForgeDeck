@@ -130,6 +130,11 @@ export const AccountManager = (): React.ReactElement => {
                   <Icon name="x" size={11} /> Primary color is used by another account
                 </p>
               )}
+              {!profile.hasToken && (
+                <p className="flex items-center gap-1 text-[12px] font-medium text-amber-400">
+                  <Icon name="key" size={11} /> No token saved - add one to load this account
+                </p>
+              )}
             </button>
             <div className="flex shrink-0 items-center gap-1">
               <IconButton
@@ -328,14 +333,20 @@ export const AccountEditor = ({ view }: { view: Extract<View, { kind: 'editor' }
 
       <Field
         label="Access token"
-        hint={existing ? 'Leave empty to keep the stored token.' : 'Needs repo, issues, notifications and actions read access.'}
+        hint={
+          existing
+            ? existing.hasToken
+              ? 'Leave empty to keep the stored token.'
+              : 'No token stored yet - paste one to load this account.'
+            : 'Needs repo, issues, notifications and actions read access.'
+        }
       >
         <input
           className={inputClass}
           type="password"
           value={token}
           onChange={(event) => setToken(event.target.value)}
-          placeholder={existing ? 'Stored — enter a new token to replace' : 'Paste a personal access token'}
+          placeholder={existing?.hasToken ? 'Stored - enter a new token to replace' : 'Paste a personal access token'}
           autoComplete="off"
         />
       </Field>

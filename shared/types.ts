@@ -23,6 +23,8 @@ export interface ForgeProfile {
   displayName?: string
   /** Avatar URL reported by the forge, if any. */
   avatarUrl?: string
+  /** Whether an access token is stored for this account (never the token itself). */
+  hasToken?: boolean
   /** Primary color: used as the background for this account's items. */
   primaryColor: string
   /** Secondary color: used as the text color for this account's items. */

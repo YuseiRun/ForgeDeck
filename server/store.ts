@@ -74,6 +74,11 @@ export class ProfileStore {
         tokens: saved.tokens && typeof saved.tokens === 'object' ? { ...saved.tokens } : {},
         globalAvatar: typeof saved.globalAvatar === 'string' ? saved.globalAvatar : undefined,
       }
+      // Derive the token flag for data saved before it existed.
+      this.state.profiles = this.state.profiles.map((profile) => ({
+        ...profile,
+        hasToken: profile.hasToken ?? Boolean(this.state.tokens?.[profile.id]),
+      }))
     }
     this.loaded = true
   }
@@ -194,10 +199,20 @@ export class ProfileStore {
     if (!token) return
     if (this.secretMode === 'keyring') {
       const saved = await keyringSet(profileId, token)
-      if (saved) return
+      if (saved) {
+        this.markToken(profileId, true)
+        return
+      }
       // fall through to file storage if the keyring write failed
     }
     this.state.tokens = { ...(this.state.tokens ?? {}), [profileId]: token }
+    this.markToken(profileId, true)
+  }
+
+  private markToken(profileId: string, hasToken: boolean): void {
+    this.state.profiles = this.state.profiles.map((profile) =>
+      profile.id === profileId ? { ...profile, hasToken } : profile,
+    )
     this.persist()
   }
 
@@ -208,8 +223,8 @@ export class ProfileStore {
       const next = { ...this.state.tokens }
       delete next[profileId]
       this.state.tokens = next
-      this.persist()
     }
+    this.markToken(profileId, false)
   }
 
   async upsertProfile(draft: ProfileDraft, token?: string): Promise<ForgeProfile> {
