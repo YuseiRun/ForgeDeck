@@ -67,6 +67,13 @@ Updates are read from the `latest.json` asset of the newest GitHub release.
 
 ## Releasing
 
+The easy way: open the repo's **Actions → Release → Run workflow** and pick the version bump
+(`patch`, `minor` or `major`). The workflow bumps `package.json` and `deskthing/manifest.json`,
+commits, tags `v<version>`, pushes, runs typecheck and tests, builds the app, and publishes a
+GitHub release with `forgedeck-v<version>.zip` and `latest.json`.
+
+Or do it by hand:
+
 1. Bump the version in both `package.json` and `deskthing/manifest.json`.
 2. Commit and push to `main`.
 3. Tag the release and push the tag:
@@ -77,8 +84,11 @@ Updates are read from the `latest.json` asset of the newest GitHub release.
    ```
 
 4. The `Release` workflow (`.github/workflows/release.yml`) runs typecheck and tests, builds
-   the app, and publishes a GitHub release with `forgedeck-v<version>.zip` and `latest.json`.
-   DeskThing users get the update from that release.
+   the app, and publishes the release. DeskThing users get the update from it.
+
+Note: the workflow pushes with `GITHUB_TOKEN`. If you protect `main` with a ruleset, add the
+GitHub Actions bot to the bypass list (or use a personal access token) so it can push the
+version commit.
 
 Other scripts:
 
