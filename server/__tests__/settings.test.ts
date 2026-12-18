@@ -175,6 +175,32 @@ describe('SettingsManager', () => {
     expect(blanked).toBe(false)
   })
 
+  it('rebuilds settings in section order when the stored order differs', async () => {
+    const { store, manager } = await makeManager()
+    await store.upsertProfile({
+      label: 'Ordered',
+      provider: 'github',
+      serverUrl: 'https://github.com',
+      primaryColor: '#123456',
+      secondaryColor: '#ffffff',
+    })
+    mockState.settings = {
+      refreshInterval: setting(SETTING_TYPES.NUMBER, 5, 'refreshInterval'),
+      legacyThing: setting(SETTING_TYPES.STRING, 'old', 'legacyThing'),
+    }
+    mockState.setSettingsCalls = []
+
+    await manager.syncProfileSettings(store.getProfiles())
+
+    const last = mockState.setSettingsCalls.at(-1) as Record<string, unknown>
+    const keys = Object.keys(last)
+    expect(keys[0]).toBe('section_manage')
+    expect(keys.indexOf('section_add')).toBeLessThan(keys.indexOf('section_app'))
+    expect(keys.indexOf('section_app')).toBeLessThan(keys.indexOf('section_profiles'))
+    expect(keys.some((key) => key.endsWith('_section'))).toBe(true)
+    expect(keys).not.toContain('legacyThing')
+  })
+
   it('warns about duplicate primary colors and picks unused defaults', async () => {
     const { store, manager } = await makeManager()
     await store.upsertProfile({
@@ -192,9 +218,9 @@ describe('SettingsManager', () => {
       secondaryColor: '#ffffff',
     })
 
-    mockState.saveSettingsCalls = []
+    mockState.setSettingsCalls = []
     await manager.syncProfileSettings(store.getProfiles())
-    const merged = Object.assign({}, ...mockState.saveSettingsCalls) as Record<string, any>
+    const merged = Object.assign({}, ...mockState.setSettingsCalls) as Record<string, any>
     const hints = Object.values(merged).filter((entry) => String(entry?.description ?? '').includes('Also used by'))
     expect(hints.length).toBeGreaterThan(0)
     expect(store.nextPrimaryColor()).not.toBe('#111111')

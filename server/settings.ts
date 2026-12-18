@@ -68,6 +68,7 @@ export class SettingsManager {
   private lastAvatarPath: string | undefined
   private lastSavedTokens: Record<string, string> = {}
   private settingsLoaded = false
+  private reordering = false
 
   constructor(private store: ProfileStore, callbacks: SettingsCallbacks) {
     this.callbacks = callbacks
@@ -583,7 +584,34 @@ export class SettingsManager {
       console.warn('[ForgeDeck] settings not available yet; skipping settings sync')
       return
     }
-    DeskThing.saveSettings(this.buildOrderedSettings(profiles))
+    await this.persistOrderedSettings(this.buildOrderedSettings(profiles))
+  }
+
+  /**
+   * DeskThing merges settings objects, which keeps old key order and appends
+   * new keys at the end. To get sections in the right place we delete and
+   * re-add the whole set when the order differs.
+   */
+  private async persistOrderedSettings(ordered: AppSettings): Promise<void> {
+    const currentIds = Object.keys(this.currentSettings)
+    const desiredIds = Object.keys(ordered)
+    const sameOrder =
+      currentIds.length === desiredIds.length && currentIds.every((id, index) => desiredIds[index] === id)
+    if (sameOrder) {
+      await DeskThing.setSettings(ordered)
+      this.currentSettings = ordered
+      return
+    }
+
+    this.reordering = true
+    try {
+      await DeskThing.deleteSettings([...new Set([...currentIds, ...desiredIds])])
+      this.currentSettings = {}
+      await DeskThing.setSettings(ordered)
+    } finally {
+      this.currentSettings = ordered
+      this.reordering = false
+    }
   }
 
   async removeProfileSettings(profileId: string): Promise<void> {
@@ -721,6 +749,8 @@ export class SettingsManager {
   }
 
   async handleSettingsUpdate(settings: AppSettings): Promise<void> {
+    // Intermediate event while settings are being rebuilt in a new order.
+    if (this.reordering) return
     this.currentSettings = settings
     this.settingsLoaded = true
     this.captureGlobals(settings)
