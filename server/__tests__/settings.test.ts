@@ -32,7 +32,9 @@ vi.mock('@deskthing/server', () => ({
       Object.assign(mockState.settings, settings)
     }),
     setSettingOptions: vi.fn(async () => undefined),
-    deleteSettings: vi.fn(async () => undefined),
+    deleteSettings: vi.fn(async () => {
+      mockState.settings = {}
+    }),
     on: vi.fn(),
   },
 }))
@@ -189,10 +191,11 @@ describe('SettingsManager', () => {
       legacyThing: setting(SETTING_TYPES.STRING, 'old', 'legacyThing'),
     }
     mockState.setSettingsCalls = []
+    mockState.saveSettingsCalls = []
 
     await manager.syncProfileSettings(store.getProfiles())
 
-    const last = mockState.setSettingsCalls.at(-1) as Record<string, unknown>
+    const last = mockState.saveSettingsCalls.at(-1) as Record<string, unknown>
     const keys = Object.keys(last)
     expect(keys[0]).toBe('section_manage')
     expect(keys.indexOf('section_add')).toBeLessThan(keys.indexOf('section_app'))
@@ -219,8 +222,9 @@ describe('SettingsManager', () => {
     })
 
     mockState.setSettingsCalls = []
+    mockState.saveSettingsCalls = []
     await manager.syncProfileSettings(store.getProfiles())
-    const merged = Object.assign({}, ...mockState.setSettingsCalls) as Record<string, any>
+    const merged = Object.assign({}, ...mockState.saveSettingsCalls) as Record<string, any>
     const hints = Object.values(merged).filter((entry) => String(entry?.description ?? '').includes('Also used by'))
     expect(hints.length).toBeGreaterThan(0)
     expect(store.nextPrimaryColor()).not.toBe('#111111')

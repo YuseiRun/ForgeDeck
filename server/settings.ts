@@ -606,8 +606,23 @@ export class SettingsManager {
     this.reordering = true
     try {
       await DeskThing.deleteSettings([...new Set([...currentIds, ...desiredIds])])
-      this.currentSettings = {}
-      await DeskThing.setSettings(ordered)
+      // deleteSettings is fire-and-forget; wait until the server reflects it,
+      // otherwise the next save merges into the old (unwanted) order.
+      let cleared = false
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const current = await DeskThing.getSettings()
+        if (current && Object.keys(current).length === 0) {
+          cleared = true
+          break
+        }
+        await new Promise((resolve) => setTimeout(resolve, 300))
+      }
+      if (!cleared) {
+        console.warn('[ForgeDeck] settings were not cleared in time; keeping values in the old order')
+        await DeskThing.setSettings(ordered)
+        return
+      }
+      DeskThing.saveSettings(ordered)
     } catch (error) {
       console.warn('[ForgeDeck] settings reorder failed, restoring values:', error)
       try {
