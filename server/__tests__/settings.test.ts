@@ -34,6 +34,7 @@ vi.mock('@deskthing/server', () => ({
 
 import { ProfileStore } from '../store'
 import { SettingsManager } from '../settings'
+import { profileSettingId } from '../constants'
 
 const makeManager = async (): Promise<{
   store: ProfileStore
@@ -145,6 +146,27 @@ describe('SettingsManager', () => {
     expect(store.getProfiles()).toHaveLength(0)
     await expect(store.getToken(profile.id)).resolves.toBeUndefined()
     expect(onProfilesChanged).toHaveBeenCalled()
+  })
+
+  it('saves the token without wiping it from settings', async () => {
+    const { store, manager } = await makeManager()
+    const profile = await store.upsertProfile({
+      label: 'Token account',
+      provider: 'github',
+      serverUrl: 'https://github.com',
+      primaryColor: '#222222',
+      secondaryColor: '#ffffff',
+    })
+    const tokenId = profileSettingId(profile.id, 'token')
+    mockState.setSettingsCalls = []
+
+    await manager.handleSettingsUpdate({
+      [tokenId]: setting(SETTING_TYPES.STRING, 'secret-token', tokenId),
+    } as unknown as AppSettings)
+
+    await expect(store.getToken(profile.id)).resolves.toBe('secret-token')
+    const blanked = mockState.setSettingsCalls.some((call) => call[tokenId]?.value === '')
+    expect(blanked).toBe(false)
   })
 
   it('warns about duplicate primary colors and picks unused defaults', async () => {

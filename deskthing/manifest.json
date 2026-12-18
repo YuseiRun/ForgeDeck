@@ -2,7 +2,7 @@
   "id": "forgedeck",
   "requires": [],
   "label": "ForgeDeck",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Your GitHub, Codeberg and Forgejo accounts in one place: repositories, issues, pull requests, pipelines and notifications.",
   "author": "chad",
   "platforms": ["linux", "windows", "mac"],

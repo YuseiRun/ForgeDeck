@@ -50,6 +50,7 @@ export class SettingsManager {
   private defaultOptionsSignature = ''
   private manageOptionsSignature = ''
   private manageDeletePending = false
+  private lastSavedTokens: Record<string, string> = {}
 
   constructor(private store: ProfileStore, callbacks: SettingsCallbacks) {
     this.callbacks = callbacks
@@ -408,14 +409,16 @@ export class SettingsManager {
         type: SETTING_TYPES.STRING,
         value: profile.apiUrl ?? '',
       }
-      settings[profileSettingId(profile.id, 'token')] = {
+      const tokenId = profileSettingId(profile.id, 'token')
+      const tokenSetting = this.currentSettings[tokenId]
+      const tokenValue = tokenSetting && typeof tokenSetting.value === 'string' ? tokenSetting.value : ''
+      settings[tokenId] = {
         ...base,
-        id: profileSettingId(profile.id, 'token'),
+        id: tokenId,
         label: `${profile.label}: ${fieldLabel('token')}`,
-        description:
-          'Paste a personal access token to add or replace it. The value is stored securely and cleared from this field.',
+        description: 'Paste a personal access token to add or replace it. The value is saved with the account.',
         type: SETTING_TYPES.STRING,
-        value: '',
+        value: tokenValue,
       }
       settings[profileSettingId(profile.id, 'primaryColor')] = {
         ...base,
@@ -624,9 +627,10 @@ export class SettingsManager {
       const value = setting.value
 
       if (field === 'token') {
-        if (typeof value === 'string' && value.trim()) {
-          await this.store.setToken(profileId, value.trim())
-          await DeskThing.setSettings({ [id]: { ...setting, value: '' } })
+        const token = typeof value === 'string' ? value.trim() : ''
+        if (token && token !== this.lastSavedTokens[id]) {
+          await this.store.setToken(profileId, token)
+          this.lastSavedTokens[id] = token
         }
         continue
       }
