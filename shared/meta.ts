@@ -37,6 +37,14 @@ export const PROVIDER_META: Record<
   },
 }
 
+/** Short source codes used in settings separators. */
+export const PROVIDER_ABBR: Record<ProviderKind, string> = {
+  github: 'GH',
+  codeberg: 'CB',
+  forgejo: 'F',
+  gitlab: 'GL',
+}
+
 /** Palette offered in the color pickers (all readable on the dark UI). */
 export const COLOR_PALETTE = [
   '#6e40c9',

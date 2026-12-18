@@ -4,7 +4,7 @@ import type { AppSettings, SettingsType } from '@deskthing/types'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { PROVIDER_META } from '../shared/meta'
+import { PROVIDER_META, PROVIDER_ABBR } from '../shared/meta'
 import { PROVIDER_KINDS } from '../shared/types'
 import type { AppPreferences, ForgeProfile, ProviderKind } from '../shared/types'
 import { PROFILE_SETTING_FIELDS, SETTING_IDS, profileSettingId } from './constants'
@@ -536,7 +536,11 @@ export class SettingsManager {
       ...Object.keys(globals).map((id) => ({ id })),
       { section: SECTION_IDS.profiles, label: dashes('Profiles') },
       ...profiles.flatMap((profile) => [
-        { section: profileSettingId(profile.id, 'section'), label: dashes(profile.label), source: profile.id },
+        {
+          section: profileSettingId(profile.id, 'section'),
+          label: dashes(`${profile.username ?? profile.label}:(${PROVIDER_ABBR[profile.provider]})`),
+          source: profile.id,
+        },
         ...PROFILE_FIELD_ORDER.map((field) => ({ id: profileSettingId(profile.id, field) })),
       ]),
     ]
