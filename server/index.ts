@@ -307,7 +307,9 @@ const checkPipelineResults = async (): Promise<void> => {
     const known = new Set(store.getNotifiedRuns())
     const fresh: NotificationItem[] = []
     const newKeys: string[] = []
-    const cutoff = Date.now() - 60 * 60_000
+    // Failures stay interesting for a day; successes only for the last hour.
+    const failureCutoff = Date.now() - 24 * 60 * 60_000
+    const successCutoff = Date.now() - 60 * 60_000
 
     for (const profile of profiles) {
       try {
@@ -319,7 +321,9 @@ const checkPipelineResults = async (): Promise<void> => {
           if (known.has(key)) continue
           known.add(key)
           newKeys.push(key)
-          if (!stamp || new Date(stamp).getTime() < cutoff) continue
+          if (!stamp) continue
+          const time = new Date(stamp).getTime()
+          if (run.status === 'failure' ? time < failureCutoff : time < successCutoff) continue
           fresh.push({
             profileId: run.profileId,
             id: `ci:${key}`,
